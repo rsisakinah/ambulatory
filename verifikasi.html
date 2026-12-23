@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verifikasi Surat</title>
+  <style>
+    :root { --bg:#F1F5F9; --card:#fff; --ink:#0F172A; --mut:#64748B; --line:#E2E8F0; --ok:#15803D; --ok-bg:#DCFCE7; --bad:#B91C1C; --bad-bg:#FEE2E2; --warn:#B45309; --warn-bg:#FEF3C7; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0B1220; --card:#111A2E; --ink:#E5E7EB; --mut:#94A3B8; --line:#1F2A44; --ok:#4ADE80; --ok-bg:#052E16; --bad:#FCA5A5; --bad-bg:#450A0A; --warn:#FCD34D; --warn-bg:#451A03; } }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; padding:16px; }
+    .wrap { max-width:520px; margin:0 auto; }
+    .brand { text-align:center; margin:8px 0 14px; font-weight:700; letter-spacing:.02em; }
+    .brand small { display:block; font-weight:500; color:var(--mut); }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; }
+    .stat { border-radius:12px; padding:14px 16px; display:flex; gap:12px; align-items:center; margin-bottom:14px; }
+    .stat b { font-size:18px; display:block; }
+    .stat.ok { background:var(--ok-bg); color:var(--ok); } .stat.bad { background:var(--bad-bg); color:var(--bad); } .stat.warn { background:var(--warn-bg); color:var(--warn); }
+    .stat svg { flex:none; }
+    dl { margin:0; } .row { display:flex; justify-content:space-between; gap:14px; padding:9px 0; border-bottom:1px solid var(--line); }
+    .row:last-child { border-bottom:0; } dt { color:var(--mut); } dd { margin:0; font-weight:600; text-align:right; word-break:break-word; }
+    .note { font-size:12.5px; color:var(--mut); margin-top:12px; }
+    .chk { margin-top:16px; padding-top:14px; border-top:1px dashed var(--line); }
+    .chk label { display:inline-block; padding:9px 14px; border:1px solid var(--line); border-radius:10px; cursor:pointer; font-weight:600; font-size:14px; }
+    .chk input { display:none; } #cr { margin-top:10px; font-size:14px; }
+    code { font-size:11.5px; word-break:break-all; color:var(--mut); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">RS ISLAM SAKINAH MOJOKERTO<small>Verifikasi Keaslian Surat Keterangan Sakit</small></div>
+    <div class="card">
+<div id="out" style="color:var(--mut)">Memeriksa kode…</div>
+    </div>
+  </div>
+  <script>
+    function bindCek() {
+      var pf = document.getElementById('pf'); if (!pf) return;
+      pf.addEventListener('change', function () {
+        var f = pf.files && pf.files[0], out = document.getElementById('cr'); if (!f) return;
+        out.textContent = 'Memeriksa…';
+        var fr = new FileReader();
+        fr.onload = function () {
+          crypto.subtle.digest('SHA-256', fr.result).then(function (buf) {
+            var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+            var asli = document.getElementById('hs').textContent.trim();
+            out.innerHTML = hex === asli
+              ? '<b style="color:var(--ok)">✔ Berkas ini identik dengan surat asli yang tercatat.</b>'
+              : '<b style="color:var(--bad)">✖ Berkas ini BERBEDA dari surat asli (mungkin sudah diubah atau berkas lain).</b>';
+          });
+        };
+        fr.readAsArrayBuffer(f);
+      });
+    }
+  </script>
+  <script src="js/config.js"></script><script src="js/transport.js"></script>
+  <script>
+    function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+    function renderVerif(d){var o="";
+if (d && d.ok) {
+if (d.status === 'DITARIK') {
+o+=`
+        <div class="stat bad"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg><div><b>SURAT DITARIK</b>Surat ini tidak lagi berlaku`;
+o+=esc(d.alasan ? ' — ' + d.alasan : '');
+o+=`.</div></div>
+      `;
+} else {
+o+=`
+        <div class="stat ok"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg><div><b>SURAT SAH</b>Tercatat resmi di sistem RS Islam Sakinah.</div></div>
+      `;
+}
+o+=`
+      <dl>
+        <div class="row"><dt>Nomor surat</dt><dd>`;
+o+=esc(d.nosurat || '-');
+o+=`</dd></div>
+        <div class="row"><dt>Nama pasien</dt><dd>`;
+o+=esc(d.nama);
+o+=`</dd></div>
+        <div class="row"><dt>No. RM</dt><dd>`;
+o+=esc(d.norm);
+o+=`</dd></div>
+        <div class="row"><dt>Istirahat</dt><dd>`;
+o+=esc(d.hari);
+o+=` hari<br><span style="font-weight:500">`;
+o+=esc(d.mulai);
+o+=` s/d `;
+o+=esc(d.selesai);
+o+=`</span></dd></div>
+        <div class="row"><dt>Dokter</dt><dd>`;
+o+=esc(d.dokter);
+o+=`</dd></div>
+        <div class="row"><dt>Tanggal surat</dt><dd>`;
+o+=esc(d.tglsurat || '-');
+o+=`</dd></div>
+        <div class="row"><dt>Dicatat pada</dt><dd>`;
+o+=esc(d.terbit);
+o+=`</dd></div>
+        <div class="row"><dt>Kode verifikasi</dt><dd>`;
+o+=esc(d.kode);
+o+=`</dd></div>
+      </dl>
+      <div class="chk">
+        <b style="font-size:14px">Cek berkas PDF yang Anda terima</b>
+        <div class="note" style="margin:2px 0 8px">Pilih berkas PDF-nya. Pemeriksaan dilakukan di perangkat Anda; berkas tidak diunggah.</div>
+        <label><input type="file" id="pf" accept="application/pdf">Pilih berkas PDF…</label>
+        <div id="cr"></div>
+        <div class="note">Sidik berkas asli: <code id="hs">`;
+o+=esc(d.hash);
+o+=`</code></div>
+      </div>
+      <div class="note">Demi privasi, nama disamarkan dan diagnosa tidak ditampilkan di halaman ini. Surat dianggap asli bila status SAH dan data di atas sesuai dengan surat di tangan Anda.</div>
+    `;
+} else {
+o+=`
+      <div class="stat bad"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><div><b>TIDAK TERVERIFIKASI</b>`;
+o+=esc(d ? d.pesan : 'Kode verifikasi tidak valid.');
+o+=`</div></div>
+      <div class="note">Periksa kembali QR pada surat. Bila ragu, hubungi Poliklinik RS Islam Sakinah.</div>
+    `;
+}
+return o;}
+    (function(){
+      var k=new URLSearchParams(location.search).get('v')||'', out=document.getElementById('out');
+      function tampil(d){out.removeAttribute('style');out.innerHTML=renderVerif(d);bindCek();}
+      if(!k){tampil({ok:false,pesan:'Kode verifikasi tidak ada pada tautan.'});return;}
+      google.script.run.withSuccessHandler(tampil)
+        .withFailureHandler(function(e){tampil({ok:false,pesan:'Server tidak dapat dihubungi: '+e.message});})
+        .sdrVerifyData(k);
+    })();
+  </script>
+</body>
+</html>

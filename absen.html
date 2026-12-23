@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Absensi Rapat</title>
+<style>
+:root{--bg:#F1F5F9;--card:#fff;--ink:#0F172A;--mut:#64748B;--line:#CBD5E1;--pri:#15803D;--bad:#B91C1C;--badbg:#FEE2E2;--okbg:#DCFCE7}
+@media(prefers-color-scheme:dark){:root{--bg:#0B1220;--card:#111A2E;--ink:#E5E7EB;--mut:#94A3B8;--line:#334155;--pri:#4ADE80;--bad:#FCA5A5;--badbg:#450A0A;--okbg:#052E16}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:16px}
+.wrap{max-width:480px;margin:0 auto}.brand{font-weight:700;letter-spacing:.02em;margin:6px 0 12px}.brand small{display:block;color:var(--mut);font-weight:500}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.info{background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:14px}.info b{display:block;font-size:16px}.info span{color:var(--mut);font-size:13px}
+label.l{display:block;font-weight:600;margin:12px 0 4px}input.i{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+.seg{display:flex;gap:8px}.seg label{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;cursor:pointer;font-weight:600}.seg input{display:none}.seg input:checked+span{color:var(--pri)}
+.seg label:has(input:checked){border-color:var(--pri);background:var(--okbg)}
+canvas{width:100%;height:160px;border:1px dashed var(--line);border-radius:10px;background:#fff;display:block}
+button{font:inherit;border:0;border-radius:10px;padding:12px 16px;cursor:pointer}.pri{background:var(--pri);color:#fff;font-weight:700;width:100%;margin-top:16px}.pri:disabled{opacity:.6}.ghost{background:transparent;color:var(--mut);padding:6px 0;text-decoration:underline}
+.msg{padding:12px;border-radius:10px;margin-top:12px}.err{background:var(--badbg);color:var(--bad)}.ok{background:var(--okbg);color:var(--pri);font-weight:600}
+</style>
+<script src="js/config.js"></script><script src="js/transport.js"></script><script src="js/signpad.js"></script>
+</head>
+<body><div class="wrap">
+<div class="brand">POLIKLINIK RSI SAKINAH MOJOKERTO<small>Absensi Rapat</small></div>
+<div class="card" id="box"><div style="color:var(--mut)">Memuat data rapat…</div></div>
+</div>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search), id=q.get('a')||q.get('id')||'', box=document.getElementById('box'), pad=null;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function fail(m){box.innerHTML='<div class="msg err">'+esc(m)+'</div>'}
+  if(!id){fail('Tautan absensi tidak lengkap.');return}
+  google.script.run.withSuccessHandler(function(m){
+    if(!m){fail('Rapat tidak ditemukan. Periksa kembali tautan dari panitia.');return}
+    if(m.expired){fail('Absensi untuk rapat ini sudah ditutup (lebih dari 24 jam sejak rapat dimulai).');return}
+    box.innerHTML='<div class="info"><b>'+esc(m.tema)+'</b><span>'+esc(m.tanggal)+' · '+esc(m.jam)+' · '+esc(m.tempat)+'</span></div>'+
+     '<label class="l" for="n">Nama lengkap</label><input class="i" id="n" maxlength="120" autocomplete="name">'+
+     '<label class="l" for="j">Jabatan / unit</label><input class="i" id="j" maxlength="120">'+
+     '<label class="l">Kehadiran</label><div class="seg"><label><input type="radio" name="s" value="Hadir" checked><span>Hadir</span></label><label><input type="radio" name="s" value="Tidak Hadir"><span>Tidak hadir</span></label></div>'+
+     '<div id="sg"><label class="l">Tanda tangan</label><canvas id="cv"></canvas><button class="ghost" type="button" id="cl">Hapus tanda tangan</button></div>'+
+     '<div id="m"></div><button class="pri" id="go" type="button">Kirim absensi</button>';
+    pad=makeSignPad(document.getElementById('cv'));
+    document.getElementById('cl').onclick=function(){pad.clear()};
+    var sg=document.getElementById('sg');
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=s]'),function(r){r.onchange=function(){sg.style.display=this.value==='Hadir'?'':'none'}});
+    document.getElementById('go').onclick=function(){
+      var b=this,n=document.getElementById('n').value.trim(),j=document.getElementById('j').value.trim(),s=document.querySelector('input[name=s]:checked').value,me=document.getElementById('m');
+      if(!n||!j){me.innerHTML='<div class="msg err">Nama dan jabatan wajib diisi.</div>';return}
+      if(s==='Hadir'&&pad.isEmpty()){me.innerHTML='<div class="msg err">Mohon bubuhkan tanda tangan.</div>';return}
+      b.disabled=true;b.textContent='Mengirim…';me.innerHTML='';
+      google.script.run.withSuccessHandler(function(){box.innerHTML='<div class="msg ok">Terima kasih, absensi Anda sudah tercatat.</div>'})
+       .withFailureHandler(function(e){b.disabled=false;b.textContent='Kirim absensi';me.innerHTML='<div class="msg err">'+esc(e.message)+'</div>'})
+       .submitAttendance({meetingId:id,nama:n,jabatan:j,status:s,signatureBase64:s==='Hadir'?pad.toTrimmedDataURL():''});
+    };
+  }).withFailureHandler(function(e){fail(e.message)}).getMeetingForAbsen(id);
+})();
+</script></body></html>

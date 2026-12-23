@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <script>
+/* Tautan pendek lama (?t= layar TV, ?a= absensi, ?v= verifikasi) diteruskan ke halamannya. */
+(function(){var q=location.search;
+ if(/[?&](t|k)=|[?&]page=layar/.test(q))location.replace('layar.html'+q);
+ else if(/[?&]v=/.test(q))location.replace('verifikasi.html'+q);
+ else if(/[?&](a|id)=|[?&]page=absen/.test(q))location.replace('absen.html'+q);})();
+</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AMBULATORY DEPT</title>
+  <!-- Font opsional (tidak memblokir bila jaringan menutup akses internet) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Layar pemuatan + diagnosa -->
+  <div id="boot">
+    <div class="spin"></div>
+    <p id="bootMsg" style="margin-top:14px;">Memuat AMBULATORY DEPT…</p>
+    <pre id="bootLog"></pre>
+  </div>
+
+  <!-- Layar login -->
+  <div id="loginScreen" class="login-wrap hidden">
+    <div class="login-card card">
+      <div class="brand-badge" id="loginIcon" style="margin:0 auto 12px;"></div>
+      <h5 style="text-align:center">AMBULATORY DEPT</h5>
+      <p class="muted small mb-3" style="text-align:center">Poliklinik Rawat Jalan — RSI Sakinah Mojokerto</p>
+      <form id="loginForm" autocomplete="on" onsubmit="return false;">
+        <div class="field mb-2"><label>Username</label><input class="input" id="loginUser" autocomplete="username" required></div>
+        <div class="field mb-2"><label>Password</label><input class="input" id="loginPass" type="password" autocomplete="current-password" required></div>
+        <div id="loginErr" class="alert err mb-2 hidden"></div>
+        <button type="button" class="btn primary" style="width:100%" id="loginBtn">Masuk</button>
+        <button type="button" class="btn mt-2" style="width:100%" id="fotoPublicBtn" onclick="openFotoPublic()">Foto ke PDF (tanpa login)</button>
+      </form>
+      <p class="tiny muted mt-3" style="text-align:center">Hubungi admin poliklinik bila lupa password atau belum punya akun.</p>
+    </div>
+  </div>
+
+  <aside class="sidebar hidden" id="sidebar">
+    <div class="brand">
+      <div class="brand-badge" id="brandIcon"></div>
+      <div><b id="appTitle">AMBULATORY DEPT</b><span>RSI Sakinah Mojokerto</span></div>
+    </div>
+    <nav class="nav" id="nav">
+      <a data-go="portal"></a>
+      <div class="sep">Buat Dokumen</div>
+      <a data-go="usg"></a>
+      <a data-go="panoramic"></a>
+      <a data-go="rehab"></a>
+      <div class="sep">Surat Dokter</div>
+      <a data-go="cuti"></a>
+      <a data-go="jadwal"></a>
+      <a data-go="sdr"></a>
+      <div class="sep">Alat</div>
+      <a data-go="foto"></a>
+      <div class="sep">Arsip &amp; Laporan</div>
+      <a data-go="riwayat"></a>
+      <a data-go="statistik"></a>
+      <div class="sep" data-role="admin">Rapat</div>
+      <a data-go="rapat" data-role="admin"></a>
+      <div class="sep" data-role="admin">Layar TV</div>
+      <a data-go="pengumuman" data-role="admin"></a>
+      <div class="sep" id="sepAdmin" data-role="admin">Pengaturan</div>
+      <a data-go="dokter" data-role="admin"></a>
+      <a data-go="template" data-role="admin"></a>
+      <a data-go="pengguna" data-role="admin"></a>
+    </nav>
+    <div class="side-foot">
+      <div class="mb-2"><b id="sideUserName" style="display:block"></b><span class="tiny muted" id="sideUserRole"></span></div>
+      <div class="row-flex mb-2"><button class="btn sm grow" id="accountBtn" type="button">Ganti password</button></div>
+      <div class="row-flex"><button class="btn sm grow" id="themeBtn" type="button">Mode gelap</button><button class="btn sm icon" id="logoutBtn" type="button" aria-label="Keluar"></button></div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <div class="main hidden" id="mainWrap">
+    <header class="topbar">
+      <button class="btn icon menu-btn" id="menuBtn" type="button" aria-label="Menu"></button>
+      <h6 id="pageTitle">Portal Utama</h6>
+      <div class="search grow" style="margin-left:12px;">
+        <span id="searchIcon"></span>
+        <input id="globalSearch" type="text" placeholder="Cari nama pasien / No. RM…" autocomplete="off">
+      </div>
+      <button class="btn primary" id="topNew" type="button"></button>
+    </header>
+    <main class="content">
+      <section id="section-portal" class="hidden"></section>
+      <section id="section-usg" class="hidden"></section>
+      <section id="section-panoramic" class="hidden"></section>
+      <section id="section-rehab" class="hidden"></section>
+      <section id="section-cuti" class="hidden"></section>
+      <section id="section-jadwal" class="hidden"></section>
+      <section id="section-foto" class="hidden"></section>
+      <section id="section-sdr" class="hidden"></section>
+      <section id="section-pengumuman" class="hidden"></section>
+      <section id="section-riwayat" class="hidden"></section>
+      <section id="section-statistik" class="hidden"></section>
+      <section id="section-dokter" class="hidden"></section>
+      <section id="section-template" class="hidden"></section>
+      <section id="section-pengguna" class="hidden"></section>
+      <section id="section-rapat" class="hidden"></section>
+    </main>
+  </div>
+
+  <!-- Modal: Foto ke PDF (bisa dibuka dari halaman login) -->
+  <div class="modal top" id="fotoModal">
+    <div class="modal-box wide">
+      <div class="modal-head"><h5>Foto ke PDF</h5><button class="btn sm icon" type="button" data-close="fotoModal" id="fotoClose"></button></div>
+      <div class="modal-body">
+        <div class="small muted mb-2">Gabungkan satu atau banyak foto menjadi satu PDF. Diproses di perangkat Anda, tidak diunggah dan tidak disimpan.</div>
+        <div id="fotoBox-m"></div>
+      </div>
+      <div class="modal-foot"><button class="btn" type="button" data-close="fotoModal">Tutup</button></div>
+    </div>
+  </div>
+
+  <!-- Modal: Atur foto (putar, potong, filter) -->
+  <div class="modal top" id="fotoEditModal">
+    <div class="modal-box wide">
+      <div class="modal-head"><h5>Atur foto</h5><button class="btn sm icon" type="button" data-close="fotoEditModal" id="feClose"></button></div>
+      <div class="modal-body">
+        <div class="row-flex mb-2" style="gap:8px;flex-wrap:wrap">
+          <button class="btn sm" type="button" id="feRotL">&#8634; Putar kiri</button>
+          <button class="btn sm" type="button" id="feRotR">&#8635; Putar kanan</button>
+          <button class="btn sm" type="button" id="feReset">Atur ulang sudut</button>
+          <span class="small muted" style="margin-left:6px">Filter:</span>
+          <label class="check"><input type="radio" name="feFilter" value="asli" checked> Asli</label>
+          <label class="check"><input type="radio" name="feFilter" value="dokumen"> Dokumen</label>
+          <label class="check"><input type="radio" name="feFilter" value="bw"> Hitam-putih</label>
+        </div>
+        <div style="text-align:center;background:#111827;border-radius:10px;padding:8px"><canvas id="feCanvas" style="max-width:100%;touch-action:none;cursor:crosshair"></canvas></div>
+        <div class="small muted mt-1" id="feHint"></div>
+      </div>
+      <div class="modal-foot"><button class="btn" type="button" id="feView">Lihat hasil</button><button class="btn" type="button" id="feCancel">Batal</button><button class="btn primary" type="button" id="feSave">Simpan</button></div>
+    </div>
+  </div>
+
+  <!-- Modal: PDF -->
+  <div class="modal top" id="pdfModal">
+    <div class="modal-box wide">
+      <div class="modal-head"><h5 id="pdfTitle">Dokumen</h5><button class="btn sm icon" type="button" data-close="pdfModal" id="pdfClose"></button></div>
+      <div class="modal-body">
+        <div id="pdfWarn"></div>
+        <iframe id="pdfFrame" title="Pratinjau PDF"></iframe>
+        <p class="small muted mt-2">Jika pratinjau kosong (dibatasi browser), gunakan tombol <b>Buka PDF</b> atau <b>Unduh PDF</b>.</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" data-close="pdfModal">Tutup</button>
+        <a class="btn" id="pdfOpen" target="_blank" rel="noopener">Buka PDF</a>
+        <a class="btn primary" id="pdfDownload">Unduh PDF</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Ganti password -->
+  <div class="modal" id="pwModal">
+    <div class="modal-box">
+      <div class="modal-head"><h5 id="pwTitle">Ganti Password</h5><button class="btn sm icon" type="button" data-close="pwModal" id="pwCloseBtn"></button></div>
+      <div class="modal-body">
+        <p class="small muted mb-2" id="pwHint">Gunakan password minimal 8 karakter, berbeda dari yang lama.</p>
+        <div class="field mb-2" id="pwOldWrap"><label>Password lama</label><input class="input" type="password" id="pwOld" autocomplete="current-password"></div>
+        <div class="field mb-2"><label>Password baru</label><input class="input" type="password" id="pwNew" autocomplete="new-password"></div>
+        <div class="field mb-2"><label>Ulangi password baru</label><input class="input" type="password" id="pwNew2" autocomplete="new-password"></div>
+        <div id="pwErr" class="alert err hidden"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" id="pwCancelBtn" data-close="pwModal">Nanti saja</button>
+        <button class="btn primary" type="button" id="pwSaveBtn">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Dokumen -->
+  <div class="modal" id="editDocModal">
+    <div class="modal-box wide">
+      <div class="modal-head"><h5 id="editDocTitle">Edit Dokumen</h5>
+        <button class="btn sm icon" type="button" data-close="editDocModal" aria-label="Tutup">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="editDocBody"><div class="empty"><span class="spin sm"></span> Memuat…</div></div>
+      <div class="modal-foot">
+        <button class="btn" type="button" data-close="editDocModal">Batal</button>
+        <button class="btn primary" type="button" id="editDocSave">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Konfirmasi -->
+  <div class="modal" id="confirmModal">
+    <div class="modal-box">
+      <div class="modal-head"><h5>Konfirmasi</h5></div>
+      <div class="modal-body"><p id="confirmText"></p></div>
+      <div class="modal-foot">
+        <button class="btn" type="button" data-close="confirmModal">Batal</button>
+        <button class="btn primary" type="button" id="confirmOk">Ya, lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+
+  <!-- Diagnosa: mencatat error & modul yang berhasil dimuat -->
+  <script>
+    window.__mods = {};
+    window.__errs = [];
+    window.__booted = false;
+    function bootReport() {
+      var el = document.getElementById('bootLog');
+      if (!el || window.__booted) return;
+      var names = ['core', 'forms', 'admin'];
+      var lines = ['Status modul: ' + names.map(function (n) { return n + (window.__mods[n] ? ' ✔' : ' ✘'); }).join('  |  ')];
+      if (window.__errs.length) lines.push('Error: ' + window.__errs.join(' ; '));
+      lines.push('Modul bertanda ✘ berarti isi file JS_' + 'Core / JS_Forms / JS_Admin di proyek Apps Script belum sama dengan file asli.');
+      el.textContent = lines.join('\n');
+      el.style.display = 'block';
+      var m = document.getElementById('bootMsg');
+      if (m) m.textContent = 'Aplikasi belum bisa dimulai. Kirim tangkapan layar kotak di bawah ini.';
+    }
+    window.addEventListener('error', function (e) {
+      window.__errs.push((e.message || 'Error') + ' (baris ' + (e.lineno || '?') + ')');
+      setTimeout(bootReport, 50);
+    });
+  </script>
+
+  <script src="js/config.js"></script>
+  <script src="js/transport.js"></script>
+  <script src="js/signpad.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/forms.js"></script>
+  <script src="js/admin.js"></script>
+
+  <script>
+    window.addEventListener('load', function () {
+      if (window.__mods.core && window.__mods.forms && window.__mods.admin && typeof initApp === 'function') {
+        try { initApp(); } catch (e) { window.__errs.push('initApp: ' + e.message); bootReport(); }
+      } else {
+        bootReport();
+      }
+    });
+    setTimeout(function () { if (!window.__booted) bootReport(); }, 12000);
+  </script>
+</body>
+</html>
