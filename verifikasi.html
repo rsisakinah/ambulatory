@@ -33,26 +33,6 @@
 <div id="out" style="color:var(--mut)">Memeriksa kode…</div>
     </div>
   </div>
-  <script>
-    function bindCek() {
-      var pf = document.getElementById('pf'); if (!pf) return;
-      pf.addEventListener('change', function () {
-        var f = pf.files && pf.files[0], out = document.getElementById('cr'); if (!f) return;
-        out.textContent = 'Memeriksa…';
-        var fr = new FileReader();
-        fr.onload = function () {
-          crypto.subtle.digest('SHA-256', fr.result).then(function (buf) {
-            var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-            var asli = document.getElementById('hs').textContent.trim();
-            out.innerHTML = hex === asli
-              ? '<b style="color:var(--ok)">✔ Berkas ini identik dengan surat asli yang tercatat.</b>'
-              : '<b style="color:var(--bad)">✖ Berkas ini BERBEDA dari surat asli (mungkin sudah diubah atau berkas lain).</b>';
-          });
-        };
-        fr.readAsArrayBuffer(f);
-      });
-    }
-  </script>
   <script src="js/config.js"></script><script src="js/transport.js"></script>
   <script>
     function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -100,15 +80,6 @@ o+=`</dd></div>
 o+=esc(d.kode);
 o+=`</dd></div>
       </dl>
-      <div class="chk">
-        <b style="font-size:14px">Cek berkas PDF yang Anda terima</b>
-        <div class="note" style="margin:2px 0 8px">Pilih berkas PDF-nya. Pemeriksaan dilakukan di perangkat Anda; berkas tidak diunggah.</div>
-        <label><input type="file" id="pf" accept="application/pdf">Pilih berkas PDF…</label>
-        <div id="cr"></div>
-        <div class="note">Sidik berkas asli: <code id="hs">`;
-o+=esc(d.hash);
-o+=`</code></div>
-      </div>
       <div class="note">Demi privasi, nama disamarkan dan diagnosa tidak ditampilkan di halaman ini. Surat dianggap asli bila status SAH dan data di atas sesuai dengan surat di tangan Anda.</div>
     `;
 } else {
@@ -122,7 +93,7 @@ o+=`</div></div>
 return o;}
     (function(){
       var k=new URLSearchParams(location.search).get('v')||'', out=document.getElementById('out');
-      function tampil(d){out.removeAttribute('style');out.innerHTML=renderVerif(d);bindCek();}
+      function tampil(d){out.removeAttribute('style');out.innerHTML=renderVerif(d);}
       if(!k){tampil({ok:false,pesan:'Kode verifikasi tidak ada pada tautan.'});return;}
       google.script.run.withSuccessHandler(tampil)
         .withFailureHandler(function(e){tampil({ok:false,pesan:'Server tidak dapat dihubungi: '+e.message});})

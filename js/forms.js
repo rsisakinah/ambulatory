@@ -892,7 +892,7 @@ function sdrPlaceOverlay() {
   s.pos.x = Math.max(0, Math.min(maxX, s.pos.x)); s.pos.y = Math.max(0, Math.min(maxY, s.pos.y));
   box.style.left = (s.pos.x * scale) + 'px'; box.style.top = (s.pos.y * scale) + 'px';
   s.overlap = sdrHit(s.pos.x, s.pos.y, L.W, L.H, 1);
-  box.style.boxShadow = s.overlap ? '0 0 0 2px rgba(220,38,38,.9)' : '0 0 0 2px rgba(29,78,216,.55)';
+  box.style.boxShadow = s.overlap ? '0 0 0 2px rgba(220,38,38,.9)' : '0 0 0 2px rgba(21,128,61,.55)';
   var w = $('sdrOverlap'); if (w) w.classList.toggle('hidden', !s.overlap);
 }
 function sdrBindDrag() {
@@ -1032,7 +1032,7 @@ function sdrShowStep2b() {
     '<h6 class="mt-3 mb-1">Posisi QR pada surat</h6><div class="small muted mb-2">' + (adm ? 'Anda admin: geser kotak QR dan pilih ukuran, lalu tekan <b>Jadikan baku</b> agar berlaku untuk semua petugas.' : 'Ukuran dan posisi QR sudah ditetapkan admin dan sama untuk semua surat.') + '</div>' +
     (adm ? '<div class="row-flex mb-2"><label class="small" for="sdrSize">Ukuran QR</label><select class="input" id="sdrSize" style="max-width:130px"><option value="56">Kecil</option><option value="68">Sedang</option><option value="80">Besar</option><option value="96">Sangat besar</option></select><button class="btn sm" type="button" id="sdrQrSave">Jadikan baku</button><button class="btn sm" type="button" id="sdrQrReset">Kembalikan bawaan</button></div>' : '') +
     '<div id="sdrOverlap" class="alert warn mb-2 hidden">' + ic('alert') + '<div>Kotak QR menutupi tulisan pada surat ini.' + (adm ? ' Geser ke bagian yang kosong.' : ' Hubungi admin untuk mengatur ulang posisi baku.') + '</div></div>' +
-    '<div id="sdrPrevWrap" style="position:relative;display:inline-block;max-width:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden;touch-action:none"><canvas id="sdrPrev" style="display:block;max-width:100%"></canvas><canvas id="sdrStamp" style="position:absolute;cursor:grab;touch-action:none;box-shadow:0 0 0 2px rgba(29,78,216,.55)"></canvas></div>' +
+    '<div id="sdrPrevWrap" style="position:relative;display:inline-block;max-width:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden;touch-action:none"><canvas id="sdrPrev" style="display:block;max-width:100%"></canvas><canvas id="sdrStamp" style="position:absolute;cursor:grab;touch-action:none;box-shadow:0 0 0 2px rgba(21,128,61,.55)"></canvas></div>' +
     '<div class="row-flex mt-3"><button class="btn primary" type="button" id="sdrGo">' + ic('send', 16) + ' <span id="sdrGoTxt">Terbitkan & kirim WhatsApp</span></button><button class="btn" type="button" id="sdrCancel">Batal</button></div>';
   $('sdrStep2').classList.remove('hidden'); $('sdrDone').classList.add('hidden');
   if (adm) {
@@ -1157,7 +1157,7 @@ function sdrLoadCfg() {
     $('sdrCfg').innerHTML =
       '<div class="grid cols-2"><div class="field"><label>Token Fonnte</label><input class="input" id="sdrTok" type="password" autocomplete="off" placeholder="' + esc(c.tokenMask || 'Tempel token dari fonnte.com → Device') + '"><div class="tiny muted mt-1">Disimpan aman di server, tidak dikirim kembali ke halaman ini.</div></div>' +
       '<div class="field"><label>Pengiriman WhatsApp</label><label class="check" style="padding-top:8px"><input type="checkbox" id="sdrAktif"' + (c.aktif ? ' checked' : '') + '> Aktif</label></div></div>' +
-      '<div class="field mt-2"><label>Isi pesan <span class="muted" style="font-weight:400">— variabel: {nama} {hari} {mulai} {selesai} {dokter} {link} {nosurat}</span></label><textarea class="input" id="sdrTpl" rows="5">' + esc(c.template) + '</textarea></div>' +
+      '<div class="field mt-2"><label>Isi pesan <span class="muted" style="font-weight:400">— variabel: {nama} {hari} {mulai} {selesai} {dokter} {unduh} {link} {nosurat}</span></label><textarea class="input" id="sdrTpl" rows="5">' + esc(c.template) + '</textarea></div>' +
       '<div class="field mt-2"><label>Alamat dasar QR <span class="muted" style="font-weight:400">(kosong = alamat aplikasi)</span></label><input class="input" id="sdrBase" value="' + esc(c.verifBase) + '" placeholder="mis. https://ambulatory-rsism.blogspot.com"><div class="tiny muted mt-1">Sedang dipakai: ' + esc(c.verifBaseAktif) + '. Alamat blog baru berfungsi setelah tema Blogger meneruskan <code>?v=</code> (lihat panduan).</div></div>' +
       '<div class="row-flex mt-3"><button class="btn primary" type="button" id="sdrCfgSave">Simpan</button><button class="btn" type="button" id="sdrCfgDev">Cek perangkat Fonnte</button><input class="input" id="sdrTestNo" placeholder="08… (nomor uji)" style="max-width:170px"><button class="btn" type="button" id="sdrCfgTest">Kirim pesan uji</button></div><div id="sdrCfgInfo" class="small mt-2"></div>';
     $('sdrCfgSave').addEventListener('click', function () {

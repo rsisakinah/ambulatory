@@ -1,20 +1,18 @@
-/* AMBULATORY DEPT (v3) — mandiri, tanpa CDN. Token dari DESIGN.md (Sakinah Clinical System, tema biru profesional) */
+/* AMBULATORY DEPT (v3) — mandiri, tanpa CDN. Token dari DESIGN.md (Sakinah Clinical System) */
 :root, [data-theme="light"] {
-  --bg:#F5F7FB; --surface:#FFFFFF; --mint:#EFF4FF; --line:#E2E8F0; --line-strong:#CBD5E1;
+  --bg:#F8FAFC; --surface:#FFFFFF; --mint:#F0FDF4; --line:#E2E8F0; --line-strong:#CBD5E1;
   --text:#0F172A; --muted:#64748B;
-  --primary:#1D4ED8; --primary-hover:#1E40AF; --primary-soft:#DBEAFE; --primary-line:#BFDBFE;
-  --ok:#15803D; --ok-soft:#DCFCE7; --ok-line:#BBF7D0;
-  --teal:#0891B2; --teal-soft:#CFFAFE; --gold:#D97706; --gold-soft:#FEF3C7; --gold-text:#B45309;
-  --danger:#DC2626; --danger-soft:#FEE2E2; --blue:#0284C7; --blue-soft:#E0F2FE; --purple:#7C3AED; --purple-soft:#EDE9FE; --focus:rgba(29,78,216,.2);
+  --primary:#15803D; --primary-hover:#166534; --primary-soft:#DCFCE7;
+  --teal:#0D9488; --teal-soft:#CCFBF1; --gold:#D97706; --gold-soft:#FEF3C7; --gold-text:#B45309;
+  --danger:#DC2626; --danger-soft:#FEE2E2; --blue:#2563EB; --blue-soft:#DBEAFE; --purple:#7C3AED; --purple-soft:#EDE9FE; --focus:rgba(21,128,61,.18);
   --shadow:0 1px 3px rgba(15,23,42,.06); --shadow-lg:0 20px 25px -5px rgba(15,23,42,.12);
 }
 [data-theme="dark"] {
-  --bg:#0B1220; --surface:#111A2E; --mint:#14213D; --line:#1F2A44; --line-strong:#2C3A5C;
-  --text:#E8EEF9; --muted:#94A3B8;
-  --primary:#60A5FA; --primary-hover:#93C5FD; --primary-soft:#172554; --primary-line:#1E3A8A;
-  --ok:#4ADE80; --ok-soft:#14361F; --ok-line:#1F5130;
-  --teal:#67E8F9; --teal-soft:#0E3A4A; --gold:#FBBF24; --gold-soft:#3A2E10; --gold-text:#FCD34D;
-  --danger:#F87171; --danger-soft:#3B1717; --blue:#38BDF8; --blue-soft:#0C3350; --purple:#A78BFA; --purple-soft:#2A1F4D; --focus:rgba(96,165,250,.28);
+  --bg:#0E1512; --surface:#16211B; --mint:#15251C; --line:#24352B; --line-strong:#33483B;
+  --text:#EDF2E9; --muted:#9CB1A2;
+  --primary:#4ADE80; --primary-hover:#86EFAC; --primary-soft:#14361F;
+  --teal:#5EEAD4; --teal-soft:#123A36; --gold:#FBBF24; --gold-soft:#3A2E10; --gold-text:#FCD34D;
+  --danger:#F87171; --danger-soft:#3B1717; --blue:#60A5FA; --blue-soft:#14284A; --purple:#A78BFA; --purple-soft:#2A1F4D; --focus:rgba(74,222,128,.25);
   --shadow:0 1px 3px rgba(0,0,0,.4); --shadow-lg:0 20px 25px -5px rgba(0,0,0,.6);
 }
 * { box-sizing:border-box; }
@@ -86,7 +84,7 @@ code { background:var(--mint); border:1px solid var(--line); padding:0 4px; bord
 .module p { color:var(--muted); font-size:13px; flex:1; }
 .alert { border-radius:8px; padding:10px 14px; font-size:13px; border:1px solid; display:flex; gap:10px; align-items:flex-start; }
 .alert.warn { background:var(--gold-soft); border-color:#FDE68A; color:var(--gold-text); }
-.alert.ok { background:var(--ok-soft); border-color:var(--ok-line); color:var(--ok); }
+.alert.ok { background:var(--primary-soft); border-color:#BBF7D0; color:var(--primary); }
 .alert.err { background:var(--danger-soft); border-color:#FECACA; color:var(--danger); }
 .steps { list-style:none; padding:0; margin:0; }
 .steps li { display:flex; gap:12px; padding:8px 0; }
@@ -97,7 +95,7 @@ code { background:var(--mint); border:1px solid var(--line); padding:0 4px; bord
 .btn:hover { background:var(--mint); border-color:var(--primary); }
 .btn.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
 .btn.primary:hover { background:var(--primary-hover); border-color:var(--primary-hover); }
-[data-theme="dark"] .btn.primary { color:#0B1220; }
+[data-theme="dark"] .btn.primary { color:#052e16; }
 .btn.sm { height:30px; padding:0 10px; font-size:12px; }
 .btn.icon { width:30px; padding:0; }
 .btn.danger { color:var(--danger); }
@@ -129,7 +127,7 @@ td { padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:midd
 tr:last-child td { border-bottom:0; }
 tbody tr:hover td { background:var(--mint); }
 .badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; border:1px solid transparent; white-space:nowrap; }
-.b-green { background:var(--ok-soft); color:var(--ok); border-color:var(--ok-line); }
+.b-green { background:var(--primary-soft); color:var(--primary); border-color:#BBF7D0; }
 .b-teal { background:var(--teal-soft); color:var(--teal); border-color:#99F6E4; }
 .b-gold { background:var(--gold-soft); color:var(--gold-text); border-color:#FDE68A; }
 .b-red { background:var(--danger-soft); color:var(--danger); border-color:#FECACA; }
