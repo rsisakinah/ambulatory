@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unduh Surat Keterangan Sakit</title>
+<style>
+:root{--bg:#F5F7FB;--card:#fff;--ink:#0F172A;--mut:#64748B;--line:#E2E8F0;--pri:#1D4ED8;--bad:#B91C1C;--badbg:#FEE2E2}
+@media(prefers-color-scheme:dark){:root{--bg:#0B1220;--card:#111A2E;--ink:#E8EEF9;--mut:#94A3B8;--line:#1F2A44;--pri:#60A5FA;--bad:#FCA5A5;--badbg:#3B1717}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:16px}
+.wrap{max-width:440px;margin:0 auto}.brand{text-align:center;font-weight:700;margin:14px 0 2px}.sub{text-align:center;color:var(--mut);font-size:13px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;text-align:center}
+.pdf{width:64px;height:76px;margin:4px auto 12px;border-radius:10px;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;letter-spacing:.04em}
+a.btn{display:block;background:var(--pri);color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:14px;margin-top:16px}
+.mut{color:var(--mut);font-size:13px;margin-top:10px}.err{background:var(--badbg);color:var(--bad);border-radius:10px;padding:12px;text-align:left}
+.sp{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--pri);border-radius:50%;margin:8px auto;animation:r 1s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
+</style>
+<script src="js/config.js"></script><script src="js/transport.js"></script>
+</head>
+<body><div class="wrap">
+<div class="brand">RS ISLAM SAKINAH MOJOKERTO</div><div class="sub">Surat Keterangan Sakit</div>
+<div class="card" id="box"><div class="sp"></div><div class="mut">Menyiapkan surat Anda…</div></div>
+</div>
+<script>
+(function(){
+  var k=new URLSearchParams(location.search).get('u')||'', box=document.getElementById('box');
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function fail(m){box.innerHTML='<div class="err">'+esc(m)+'</div><div class="mut">Bila ragu, hubungi Poliklinik RS Islam Sakinah.</div>'}
+  if(!k){fail('Tautan unduh tidak lengkap.');return}
+  google.script.run.withSuccessHandler(function(d){
+    if(!d||!d.ok){fail((d&&d.pesan)||'Surat tidak dapat diunduh.');return}
+    var bin=atob(d.base64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    var url=URL.createObjectURL(new Blob([u],{type:'application/pdf'})),nama=d.nama||'Surat_Keterangan_Sakit.pdf';
+    box.innerHTML='<div class="pdf">PDF</div><b>'+esc(nama)+'</b><div class="mut">'+Math.max(1,Math.round(u.length/1024))+' KB</div>'+
+      '<a class="btn" id="dl" href="'+url+'" download="'+esc(nama)+'">Unduh surat (PDF)</a><div class="mut">Jika unduhan tidak mulai sendiri, tekan tombol di atas.</div>';
+    setTimeout(function(){try{document.getElementById('dl').click()}catch(e){}},400);
+  }).withFailureHandler(function(e){fail('Server tidak dapat dihubungi: '+e.message)}).sdrDownload(k);
+})();
+</script></body></html>

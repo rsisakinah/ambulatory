@@ -408,7 +408,7 @@ var BULAN_ROMAWI_CLIENT_ = ['I','II','III','IV','V','VI','VII','VIII','IX','X','
 S.meetings = []; S.rapatSig = null; S.rapatPad = null; S.openMeetingId = null;
 
 function render_rapat() {
-  if (!isAdmin()) { go('portal'); return; }
+  if (!S.user || S.mode === 'staf') { go('portal'); return; }
   if (!S.rendered.rapat) {
     var now = new Date();
     $('section-rapat').innerHTML =
@@ -582,7 +582,7 @@ S.peng = { list: [], img: '', editId: '' };
 var PG_STATUS = { Tayang: 'b-green', Terjadwal: 'b-blue', Kedaluwarsa: 'b-gold', Nonaktif: '' };
 
 function render_pengumuman() {
-  if (!isAdmin()) { go('portal'); return; }
+  if (!S.user || S.mode === 'staf') { go('portal'); return; }
   if (!S.rendered.pengumuman) {
     $('section-pengumuman').innerHTML =
       '<div id="layar-box-p"></div>' +

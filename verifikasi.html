@@ -28,7 +28,7 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="brand">RS ISLAM SAKINAH MOJOKERTO<small>Verifikasi Keaslian Surat Keterangan Sakit</small></div>
+    <div class="brand">RS ISLAM SAKINAH MOJOKERTO<small>Verifikasi Keaslian Surat</small></div>
     <div class="card">
 <div id="out" style="color:var(--mut)">Memeriksa kode…</div>
     </div>
@@ -40,7 +40,7 @@
 if (d && d.ok) {
 if (d.status === 'DITARIK') {
 o+=`
-        <div class="stat bad"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg><div><b>SURAT DITARIK</b>Surat ini tidak lagi berlaku`;
+        <div class="stat bad"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg><div><b>`+(d.jenis?'SURAT DIBATALKAN':'SURAT DITARIK')+`</b>Surat ini tidak lagi berlaku`;
 o+=esc(d.alasan ? ' — ' + d.alasan : '');
 o+=`.</div></div>
       `;
@@ -51,7 +51,15 @@ o+=`
 }
 o+=`
       <dl>
-        <div class="row"><dt>Nomor surat</dt><dd>`;
+        <div class="row"><dt>Jenis surat</dt><dd>`;
+o+=esc(d.jenis || 'Surat Keterangan Sakit');
+o+=`</dd></div>`;
+if (d.jenis) {
+o+=`<div class="row"><dt>Periode cuti</dt><dd>`;
+o+=esc(d.mulai || '-');
+o+=`</dd></div>`;
+} else {
+o+=`<div class="row"><dt>Nomor surat</dt><dd>`;
 o+=esc(d.nosurat || '-');
 o+=`</dd></div>
         <div class="row"><dt>Nama pasien</dt><dd>`;
@@ -66,7 +74,9 @@ o+=` hari<br><span style="font-weight:500">`;
 o+=esc(d.mulai);
 o+=` s/d `;
 o+=esc(d.selesai);
-o+=`</span></dd></div>
+o+=`</span></dd></div>`;
+}
+o+=`
         <div class="row"><dt>Dokter</dt><dd>`;
 o+=esc(d.dokter);
 o+=`</dd></div>
@@ -80,7 +90,7 @@ o+=`</dd></div>
 o+=esc(d.kode);
 o+=`</dd></div>
       </dl>
-      <div class="note">Demi privasi, nama disamarkan dan diagnosa tidak ditampilkan di halaman ini. Surat dianggap asli bila status SAH dan data di atas sesuai dengan surat di tangan Anda.</div>
+      <div class="note">Demi privasi, data pribadi disamarkan dan diagnosa tidak ditampilkan di halaman ini. Surat dianggap asli bila status SAH dan data di atas sesuai dengan surat di tangan Anda.</div>
     `;
 } else {
 o+=`

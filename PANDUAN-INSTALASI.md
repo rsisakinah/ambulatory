@@ -1,45 +1,47 @@
-# Panduan Pindah AMBULATORY DEPT ke GitHub Pages
+# AMBULATORY DEPT v2 (Chief Ambulatory) — Panduan Pemasangan
 
-Setelah pindah: **tampilan** ada di GitHub Pages, **data dan logika** tetap di Apps Script + Google Sheets yang sekarang. Tidak ada data yang dipindah.
+Ini pembaruan sesuai PRD v1.4. Data lama (Sheets) **tidak dipindah dan tidak diubah**; sheet baru hanya ditambahkan.
 
-## A. Backend (Apps Script) – 5 menit
+## A. Backend (Apps Script)
 1. Buka proyek Apps Script AMBULATORY DEPT yang sekarang.
-2. Ganti seluruh isi **Kode.gs** dengan file `Kode.gs` dari paket ini. File HTML lain (Index, JS_*, dst.) biarkan: tautan lama tetap hidup selama masa transisi.
-3. **Deploy → Kelola deployment → ikon pensil → Versi: Versi baru → Deploy.** Pakai deployment yang sama agar URL `/exec` tidak berubah. Pastikan *Jalankan sebagai: Saya* dan *Akses: Siapa saja*.
-4. Salin URL `/exec`.
+2. Ganti isi **Kode.gs** dengan `Kode.gs` dari paket ini.
+3. Buat berkas skrip baru bernama **Chief** (`+` → Skrip) lalu tempel seluruh isi `Chief.gs`.
+4. Pilih fungsi **`setupAwal`** → Run (setujui izin). Aman diulang. Setelah selesai buka **Execution log**: akan tertulis *Kode tautan staf*. Kode itu juga tampil di menu **Pengaturan**.
+5. **Deploy → Kelola deployment → pensil → Versi baru → Deploy** (URL `/exec` tidak berubah).
+6. (Opsional) **Project Settings → Script Properties**:
+   - `PX_URL` dan `PX_KODE` — sambungan API Poli Exclusive (hanya untuk menu Poli Exclusive).
+   - `FONNTE_TOKEN` — sudah ada bila WA surat istirahat dipakai.
 
 ## B. Frontend (GitHub Pages)
-1. Ekstrak `ambulatory-dept-web.zip`. **Folder hasil ekstraksi itulah yang di-`git init`** (di dalamnya langsung ada `index.html`, `css/`, `js/`).
-2. Buka `js/config.js`, ganti `ISI_URL_EXEC_DI_SINI` dengan URL `/exec` tadi.
-3. Buat repository **Public** di github.com (tanpa README). Contoh nama: `ambulatory`.
-4. Di PowerShell, dari dalam folder itu:
+1. Ekstrak `ambulatory-dept-v2-web.zip`. **Folder hasil ekstraksi itulah yang di-`git init`** (di dalamnya langsung ada `index.html`).
+2. Bila alamat `/exec` belum pernah diisi: edit `js/config.js`, ganti `ISI_URL_EXEC_DI_SINI`.
+3. Dari folder itu (PowerShell), pastikan `dir` menampilkan `index.html`, lalu:
 ```
-dir
-git init
 git add .
-git commit -m "Upload pertama"
-git branch -M main
-git remote add origin https://github.com/USERNAME/ambulatory.git
-git push -u origin main
+git commit -m "Pembaruan Chief Ambulatory"
+git push
 ```
-   `dir` harus menampilkan `index.html` di barisnya. Saat diminta password, tempel **Personal Access Token** (github.com/settings/tokens, centang `repo`). Layar kosong saat menempel itu normal.
-5. Repo → **Settings → Pages** → Deploy from a branch → `main` / `(root)` → Save → centang *Enforce HTTPS*.
-6. Situs aktif di `https://USERNAME.github.io/ambulatory/`.
+   (Bila repo baru: `git init`, `git branch -M main`, `git remote add origin https://github.com/USERNAME/NAMA-REPO.git`, `git push -u origin main`.) Tekan Ctrl+Shift+R setelah 1–2 menit.
 
-Update berikutnya: `git add .` → `git commit -m "ubah"` → `git push`, lalu Ctrl+Shift+R.
+## C. Setelah terpasang
+1. Login sebagai Kepala Poli (akun admin yang sudah ada) → **Pengaturan**: salin **tautan staf** (`…/index.html?s=KODE`) dan bagikan ke staf (grup WhatsApp). Staf tidak perlu login.
+2. **Data Master**: isi **Petugas** (beri PIN 6 angka), **Poli**, **Ruangan** (13 ruangan rehab awal tersedia), jadwal dokter. Bisa **Impor** dari Excel/CSV/tempel; selalu ada pratinjau sebelum disimpan.
+3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
+4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
-## C. Setelah situs hidup
-1. Buka alamat GitHub Pages, login seperti biasa.
-2. **Pengaturan → alamat blog**: isi `https://USERNAME.github.io/ambulatory`. Link absensi rapat dan link layar TV yang dibuat sesudahnya memakai alamat ini. Tautan `?a=`, `?t=` dan `?v=` otomatis diteruskan oleh `index.html`.
-3. **Surat Istirahat → Pengaturan WhatsApp & QR → Alamat dasar QR**: isi alamat yang sama. QR pada surat baru akan membuka halaman verifikasi di GitHub. QR pada surat lama (alamat Apps Script) tetap berfungsi.
-4. Ambil ulang link layar TV dari menu pengaturannya, pasang di TV.
+## D. Yang perlu Anda isi/putuskan (sengaja tidak ditebak)
+| Item | Keadaan sekarang |
+|---|---|
+| 16 uraian sasaran IKI | Placeholder bobot rata (6,25); ganti di menu IKI → Uraian |
+| Target/numerator/denominator indikator mutu | Kosong; isi di Indikator Mutu |
+| 10 aspek kemampuan IKI | Nama sementara; ubah sesuai ketentuan RS |
+| Format respons API Poli Exclusive | Belum diuji dengan layanan asli; sesuaikan bila beda |
+| Lama penyimpanan data | Default 365 hari (Pengaturan) |
+| Data pasien & privasi | Hanya Kepala Poli; sebaiknya konfirmasi ke manajemen/TI |
 
-## D. Cutover aman
-- Uji dulu: login, 1 pengajuan, layar TV, absensi, 1 surat SDR.
-- Link lama (Blogger/`/exec`) tetap jalan sampai Anda menghentikannya. Beritahu pengguna alamat baru, lalu kosongkan halaman Blogger.
-
-## E. Batasan yang perlu diketahui
-- Sesi lama tidak ikut: pengguna login ulang sekali.
-- Pembaca PDF/QR pada menu SDR dimuat dari CDN (butuh internet).
-- `SignPad` dan `AbsenPage` asli tidak saya miliki; versi di paket ini sederhana tetapi setara fungsi.
-- Seperti sebelumnya, setiap aksi tetap lewat Apps Script (±1 detik). Layar TV memanggil server tiap beberapa detik; tidak ada perubahan beban dibanding sebelumnya.
+## E. Catatan penting
+- **PIN petugas bukan kata sandi login.** PIN dipakai staf saat menerbitkan surat istirahat/cuti dokter; terkunci setelah 5× salah.
+- Stempel QR surat **cuti dokter** ada di kanan-bawah halaman 1 (ukuran mengikuti pengaturan QR admin).
+- Rekap Excel memuat pustaka SheetJS dari CDN; PDF rekap lewat dialog cetak peramban (pilih *Simpan sebagai PDF*).
+- Pembaruan ini **sudah diuji** pada simulator (backend ±100 uji, peramban Chromium) tetapi **belum** di lingkungan asli Anda (Apps Script, Fonnte, Drive). Uji dulu satu alur tiap peran sebelum diumumkan.
+- Menu lama (Surat Istirahat, Ijin Cuti, Layar TV, Rapat) tetap ada.

@@ -6,6 +6,7 @@
 (function(){var q=location.search;
  if(/[?&](t|k)=|[?&]page=layar/.test(q))location.replace('layar.html'+q);
  else if(/[?&]v=/.test(q))location.replace('verifikasi.html'+q);
+ else if(/[?&]u=/.test(q))location.replace('unduh.html'+q);
  else if(/[?&](a|id)=|[?&]page=absen/.test(q))location.replace('absen.html'+q);})();
 </script>
   <meta charset="UTF-8">
@@ -14,6 +15,7 @@
   <!-- Font opsional (tidak memblokir bila jaringan menutup akses internet) -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/chief.css">
 </head>
 <body>
 
@@ -213,7 +215,7 @@
     function bootReport() {
       var el = document.getElementById('bootLog');
       if (!el || window.__booted) return;
-      var names = ['core', 'forms', 'admin'];
+      var names = ['core', 'forms', 'admin', 'chief_core', 'chief_staf', 'chief_admin', 'chief_report'];
       var lines = ['Status modul: ' + names.map(function (n) { return n + (window.__mods[n] ? ' ✔' : ' ✘'); }).join('  |  ')];
       if (window.__errs.length) lines.push('Error: ' + window.__errs.join(' ; '));
       lines.push('Modul bertanda ✘ berarti isi file JS_' + 'Core / JS_Forms / JS_Admin di proyek Apps Script belum sama dengan file asli.');
@@ -234,10 +236,14 @@
   <script src="js/core.js"></script>
   <script src="js/forms.js"></script>
   <script src="js/admin.js"></script>
+  <script src="js/chief_core.js"></script>
+  <script src="js/chief_staf.js"></script>
+  <script src="js/chief_admin.js"></script>
+  <script src="js/chief_report.js"></script>
 
   <script>
     window.addEventListener('load', function () {
-      if (window.__mods.core && window.__mods.forms && window.__mods.admin && typeof initApp === 'function') {
+      if (window.__mods.core && window.__mods.forms && window.__mods.admin && window.__mods.chief_core && window.__mods.chief_staf && window.__mods.chief_admin && window.__mods.chief_report && typeof initApp === 'function') {
         try { initApp(); } catch (e) { window.__errs.push('initApp: ' + e.message); bootReport(); }
       } else {
         bootReport();

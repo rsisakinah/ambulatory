@@ -1,0 +1,11 @@
+/* Modul Chief Ambulatory — tambahan gaya (tema biru) */
+.ch-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.ch-tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border:1px solid #dbe4f5;border-radius:14px;background:#fff;cursor:pointer;text-align:center;font-weight:600;color:#1D4ED8;transition:transform .12s,box-shadow .12s}
+.ch-tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(29,78,216,.14)}
+.ch-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.ch-week{display:grid;grid-template-columns:repeat(6,minmax(170px,1fr));gap:10px;overflow-x:auto}
+.ch-day{border:1px solid #dbe4f5;border-radius:12px;padding:10px;background:#fff;min-width:170px}
+.ch-bar{height:10px;border-radius:6px;background:#e5ecfa;overflow:hidden}
+.ch-bar>i{display:block;height:100%;background:#1D4ED8}
+@media(max-width:640px){.ch-week{grid-template-columns:1fr}.ch-day{min-width:0}}
+@media print{.sidebar,.topbar,.btn,nav{display:none!important}}

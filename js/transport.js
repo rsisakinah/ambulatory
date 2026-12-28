@@ -3,7 +3,7 @@
    tetapi mengirimnya lewat fetch (POST text/plain, tanpa preflight CORS) ke URL /exec. */
 (function () {
   var URL = (window.APP_CONFIG || {}).GAS_URL || '';
-  var FN = ['login', 'logout', 'api', 'getMeetingForAbsen', 'submitAttendance', 'layarCutiData', 'layarAntrian', 'layarGambar', 'sdrVerifyData'];
+  var FN = ['login', 'logout', 'api', 'getMeetingForAbsen', 'submitAttendance', 'layarCutiData', 'layarAntrian', 'layarGambar', 'sdrVerifyData', 'sdrDownload', 'staf'];
   /* Aksi baca yang aman diulang otomatis bila jaringan putus. Tulis TIDAK pernah diulang. */
   function boleh(fn, args) {
     if (fn === 'api') return /^(get|list|load|layar)/i.test(String(args[1] || ''));
