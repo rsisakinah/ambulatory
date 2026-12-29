@@ -46,7 +46,48 @@ render_portal = function () {
 
 /* Selama di mode staf / non-Kepala: bagian arsip & statistik tidak ada; hindari panggilan admin */
 var _refreshDash0 = refreshDash;
-refreshDash = function () { if (S.mode === 'staf' || !isAdmin()) return; return _refreshDash0(); };
+refreshDash = function () { if (S.section === 'rehab') CH.rehabHist(true); if (S.mode === 'staf' || !isAdmin()) return; return _refreshDash0(); };
+
+/* ---------- Jadwal Rehab: riwayat kartu di bawah form (bisa diperbaiki bila ada yang tidak sesuai) ---------- */
+CH.rehabQ = '';
+CH.rehabHist = function (fresh) {
+  var box = $('rehabHist'); if (!box) return;
+  CH.read('rehabRiwayat', [CH.rehabQ], function (rows) {
+    var b = $('rehabHistBody'); if (!b) return;
+    b.innerHTML = !rows || !rows.length ? '<div class="empty">' + (CH.rehabQ ? 'Tidak ada kartu yang cocok.' : 'Belum ada kartu jadwal.') + '</div>' :
+      '<div class="tbl-wrap"><table><thead><tr><th>Dibuat</th><th>No. RM</th><th>Nama pasien</th><th>Dokter</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
+        return '<tr><td>' + esc(fmtTime(r.Timestamp)) + '</td><td>' + (esc(r.NoRM) || '-') + '</td><td>' + esc(r.Nama) + '</td><td>' + esc(r.NamaDokter) + '</td>' +
+          '<td style="text-align:right;white-space:nowrap"><button class="btn sm" type="button" data-rpdf="' + esc(r.PdfFileId) + '">' + ic('eye', 14) + ' Buka</button> ' +
+          '<button class="btn sm primary" type="button" data-redit="' + esc(r.ID) + '">' + ic('edit', 14) + ' Edit</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }, { fresh: !!fresh, onErr: function (m) { var b = $('rehabHistBody'); if (b) b.innerHTML = '<div class="alert err">' + esc(m) + '</div>'; } });
+};
+CH.rehabEditOpen = function (id) {
+  S.editJenis = 'Jadwal Rehab'; S.editId = id;
+  $('editDocTitle').textContent = 'Edit — Jadwal Rehab';
+  $('editDocBody').innerHTML = '<div class="empty"><span class="spin sm"></span> Memuat data kartu…</div>';
+  openModal('editDocModal');
+  call('rehabEdit', [id], function (r) { renderEditDocForm('Jadwal Rehab', r); }, function (m) { $('editDocBody').innerHTML = '<div class="alert err">' + esc(m) + '</div>'; });
+};
+var _renderRehab0 = render_rehab;
+render_rehab = function () {
+  _renderRehab0();
+  var sec = $('section-rehab'); if (!sec) return;
+  if (!$('rehabHist')) {
+    var d = document.createElement('div'); d.id = 'rehabHist'; d.className = 'card mt-3';
+    d.innerHTML = '<div class="row-flex between mb-2" style="flex-wrap:wrap;gap:8px"><h6>' + ic('clock', 16) + ' Riwayat kartu jadwal</h6>' +
+      '<input class="input" id="rehabQ" placeholder="Cari nama / No. RM…" style="max-width:240px" autocomplete="off"></div>' +
+      '<div class="small muted mb-2">Kartu yang sudah dibuat dapat dibuka atau diperbaiki; menyimpan perubahan membuat PDF baru.</div><div id="rehabHistBody"><div class="empty"><span class="spin sm"></span> Memuat…</div></div>';
+    sec.appendChild(d);
+    var tm; $('rehabQ').addEventListener('input', function () { var v = this.value; clearTimeout(tm); tm = setTimeout(function () { CH.rehabQ = v; CH.rehabHist(true); }, 350); });
+    d.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-redit]'), b = e.target.closest('[data-rpdf]');
+      if (a) CH.rehabEditOpen(a.getAttribute('data-redit'));
+      else if (b) call('rehabPdf', [b.getAttribute('data-rpdf')], function (x) { showPdf(x); }, function (m) { toast('PDF tidak dapat dibuka', m, 'err'); });
+    });
+  }
+  CH.rehabHist();
+};
 var _sdrLoadList0 = sdrLoadList;
 sdrLoadList = function () {
   if (S.mode === 'staf' || !isAdmin()) { var el = $('sdrList'); if (el) el.innerHTML = '<div class="small muted">Arsip surat hanya dapat dilihat Kepala Poli.</div>'; return; }
