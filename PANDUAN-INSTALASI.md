@@ -12,7 +12,7 @@ Ini pembaruan sesuai PRD v1.4. Data lama (Sheets) **tidak dipindah dan tidak diu
    - `PX_URL` dan `PX_KODE` — sambungan API Poli Exclusive (hanya untuk menu Poli Exclusive).
    - `FONNTE_TOKEN` — sudah ada bila WA surat istirahat dipakai.
 
-> **Penting (v2.2.0):** `Chief.gs` harus diganti **dan** di-deploy sebagai **Versi baru**. Tanpa itu, riwayat dokumen rehab untuk staf, hitung otomatis pasien lama, dan penanda versi tidak akan bekerja (Apps Script lama tetap melayani kode lama).
+> **Penting (v2.3.0):** `Chief.gs` harus diganti **dan** di-deploy sebagai **Versi baru**. Tanpa itu, riwayat dokumen rehab untuk staf, hitung otomatis pasien lama, dan penanda versi tidak akan bekerja (Apps Script lama tetap melayani kode lama).
 
 ## B. Frontend (GitHub Pages)
 1. Ekstrak `ambulatory-dept-v2-web.zip`. **Folder hasil ekstraksi itulah yang di-`git init`** (di dalamnya langsung ada `index.html`).
@@ -26,7 +26,7 @@ git push
    (Bila repo baru: `git init`, `git branch -M main`, `git remote add origin https://github.com/USERNAME/NAMA-REPO.git`, `git push -u origin main`.) Tekan Ctrl+Shift+R setelah 1–2 menit.
 
 ### Cara memastikan pembaruan sudah aktif
-Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (pojok kanan-bawah) → baris paling bawah harus berbunyi **"Tampilan v2.2.0 • Server v2.2.0"**. Bila Server tertulis lain/gagal, `Chief.gs` belum di-deploy sebagai versi baru; bila Tampilan lama, cache peramban belum bersih.
+Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (pojok kanan-bawah) → baris paling bawah harus berbunyi **"Tampilan v2.3.0 • Server v2.3.0"**. Bila Server tertulis lain/gagal, `Chief.gs` belum di-deploy sebagai versi baru; bila Tampilan lama, cache peramban belum bersih.
 
 ## C. Setelah terpasang
 1. Login sebagai Kepala Poli (akun admin yang sudah ada) → **Pengaturan**: salin **tautan staf** (`…/index.html?s=KODE`) dan bagikan ke staf (grup WhatsApp). Staf tidak perlu login.
@@ -34,7 +34,7 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
-## Yang berubah di v2.2.0
+## Yang berubah di v2.3.0
 - **Laporan Harian Poli:** isi *Pasien baru* saja; *Pasien lama* terhitung otomatis (= datang − baru). Pasien baru tidak boleh melebihi jumlah datang.
 - **Asisten/Perawat:** pilih dari daftar petugas (Data Master → Petugas) **dan/atau** ketik nama manual (pisahkan koma). Daftar tidak muncul bila Data Master → Petugas masih kosong; nama manual tetap bisa dipakai.
 - **Jadwal Rehab:** riwayat dokumen kini ada di bawah form untuk staf, PJ, dan Kepala (lihat, unduh PDF, ubah). Catatan privasi: riwayat memuat nama & No. RM pasien rehab, jadi terlihat oleh siapa pun yang memegang tautan staf.

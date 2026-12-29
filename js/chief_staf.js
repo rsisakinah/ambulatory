@@ -111,10 +111,11 @@ function render_info() {
     if (!rows.length) { el.innerHTML = CH.empty('Tidak ada pengumuman aktif.'); return; }
     el.innerHTML = rows.map(function (p) {
       return '<div class="card mb-2"><div class="row-flex between"><b>' + esc(p.judul) + '</b>' + (p.dibaca ? CH.badge('Sudah dibaca', 'b-green') : '') + '</div>' +
-        '<div class="small mt-2" style="white-space:pre-wrap">' + esc(p.isi) + '</div>' +
+        '<div class="small mt-2" style="white-space:pre-wrap">' + esc(p.isi) + '</div>' + (p.lampiran ? '<div class="mt-2" data-lamp="' + esc(p.id) + '"></div>' : '') +
         '<div class="tiny muted mt-2">' + (p.berlaku_sampai ? 'Berlaku s.d. ' + esc(CH.fmtTgl(p.berlaku_sampai)) : '') + '</div>' +
         (who && !p.dibaca ? '<button class="btn sm primary mt-2" type="button" data-baca="' + esc(p.id) + '">' + ic('check', 14) + ' Tandai sudah dibaca</button>' : '') + '</div>';
     }).join('') + (!who ? '<div class="alert warn">Pilih nama Anda di halaman utama agar bisa menandai pengumuman.</div>' : '');
+    [].forEach.call(el.querySelectorAll('[data-lamp]'), function (b) { var pg = rows.filter(function (x) { return x.id === b.getAttribute('data-lamp'); })[0]; CH.lampiran(b, pg.id, pg.lampiran, false); });
     [].forEach.call(el.querySelectorAll('[data-baca]'), function (b) {
       b.onclick = function () { CH.write('stafPengumumanBaca', [b.getAttribute('data-baca'), who], function () { toast('Tercatat', 'Terima kasih.'); render_info(); }, null, b, 'Mencatat…'); };
     });
@@ -141,10 +142,11 @@ function render_lapor() {
       '<div class="field"><label>Jam mulai praktik</label><input class="input" type="time" id="lpMulai"></div>' +
       '<div class="field"><label>Jam selesai</label><input class="input" type="time" id="lpSelesai"></div></div></form>' +
       '<div class="card mb-3"><h6 class="mb-2">Jumlah pasien</h6><div class="grid cols-3" id="lpNum">' +
-      [['daftar', 'Pasien mendaftar'], ['datang', 'Pasien datang'], ['baru', 'Pasien baru'], ['laki', 'Laki-laki'], ['tunai', 'Pembayaran tunai'], ['rawat_luka', 'Rawat luka'], ['prb', 'PRB'], ['iter', 'Iter']].map(function (x) {
+      [['daftar', 'Pasien mendaftar'], ['datang', 'Pasien datang'], ['baru', 'Pasien baru'], ['laki', 'Laki-laki'], ['rawat_luka', 'Rawat luka'], ['prb', 'PRB'], ['iter', 'Iter']].map(function (x) {
         return '<div class="field"><label>' + x[1] + '</label><input class="input" type="number" min="0" inputmode="numeric" id="lp_' + x[0] + '"></div>';
       }).join('') + '</div>' +
-      '<h6 class="mt-3 mb-2">Asuransi lain (selain BPJS)</h6><div id="lpAsu"></div><button class="btn sm mt-1" type="button" id="lpAsuAdd">' + ic('plus', 14) + ' Tambah jenis asuransi</button>' +
+      '<div class="field mt-3" style="max-width:260px"><label>Tunai</label><input class="input" type="number" min="0" inputmode="numeric" id="lp_tunai"></div>' +
+      '<h6 class="mt-2 mb-2">Asuransi lain (selain BPJS)</h6><div id="lpAsu"></div><button class="btn sm mt-1" type="button" id="lpAsuAdd">' + ic('plus', 14) + ' Tambah jenis asuransi</button>' +
       '<div class="alert mt-3" id="lpHit"></div><div id="lpWarn"></div>' +
       '<div class="field mt-2"><label>Catatan (opsional)</label><input class="input" id="lpCat" maxlength="300"></div>' +
       '<div class="row-flex mt-3"><button class="btn primary" type="button" id="lpKirim">' + ic('send', 16) + ' Periksa &amp; kirim</button></div></div>';
@@ -152,7 +154,7 @@ function render_lapor() {
     lapAsu(); lapDokter(); lapHitung();
     $('lpPoli').onchange = lapDokter; $('lpTgl').onchange = lapDokter; $('lpDok').onchange = lapJam;
     $('lpAsuAdd').onclick = function () { lapAsuRead(); S.lap.asu.push({ jenis: '', jumlah: '' }); lapAsu(); };
-    $('lpNum').addEventListener('input', lapHitung);
+    $('lpNum').addEventListener('input', lapHitung); $('lp_tunai').addEventListener('input', lapHitung);
     $('lpKirim').onclick = lapKirim;
   });
 }
@@ -274,3 +276,64 @@ function render_rusak() {
   };
 }
 window.__mods.chief_staf = true;
+
+
+/* ---------- Lampiran pengumuman (PDF/JPG) + pop-up pengumuman untuk staf ---------- */
+CH.lampiran = function (box, id, meta, auto) {
+  var load = function () {
+    box.innerHTML = '<div class="tiny muted">Memuat lampiran…</div>';
+    call('stafPengumumanFile', [id], function (d) {
+      var bin = atob(d.base64), u8 = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([u8], { type: d.mime })), nm = esc(d.nama);
+      box.innerHTML = /^image\//.test(d.mime)
+        ? '<a href="' + url + '" target="_blank" rel="noopener"><img alt="' + nm + '" src="' + url + '" style="max-width:100%;border-radius:8px;border:1px solid var(--line)"></a><div class="tiny mt-1"><a href="' + url + '" download="' + nm + '">Unduh gambar</a></div>'
+        : '<div class="row-flex" style="gap:8px;flex-wrap:wrap"><a class="btn primary sm" href="' + url + '" target="_blank" rel="noopener">' + ic('file', 14) + ' Buka PDF</a><a class="btn sm" href="' + url + '" download="' + nm + '">Unduh</a></div><div class="tiny muted mt-1">' + nm + '</div>';
+    }, function (m) { box.innerHTML = '<div class="alert err">' + esc(m) + '</div>'; });
+  };
+  if (auto) load();
+  else { box.innerHTML = '<button class="btn sm" type="button">' + ic('file', 14) + ' Lihat lampiran' + (meta && meta.nama ? ' — ' + esc(meta.nama) : '') + '</button>'; box.firstChild.onclick = load; }
+};
+CH.pgPopup = function () {
+  if (S.mode !== 'staf') return;
+  try { if (sessionStorage.getItem('ch_pg_pop') === '1') return; } catch (e) { /* abaikan */ }
+  var who = CH.stafId(), hari = todayISO(), seen = {};
+  try { seen = JSON.parse(localStorage.getItem('ch_pg_seen') || '{}'); } catch (e) { seen = {}; }
+  var tampil = function (rows) {
+    rows = (rows || []).filter(function (p) { return who ? !p.dibaca : seen[p.id] !== hari; });
+    if (!rows.length) return;
+    try { sessionStorage.setItem('ch_pg_pop', '1'); } catch (e) { /* abaikan */ }
+    var m = $('chPgModal');
+    if (!m) { m = document.createElement('div'); m.className = 'modal top'; m.id = 'chPgModal'; document.body.appendChild(m); }
+    m.innerHTML = '<div class="modal-box"><div class="modal-head"><h5>' + ic('bell', 16) + ' Pengumuman' + (rows.length > 1 ? ' (' + rows.length + ')' : '') + '</h5><button class="btn sm icon" type="button" id="chPgX" aria-label="Tutup">' + ic('x', 14) + '</button></div><div class="modal-body">' +
+      rows.map(function (p) {
+        return '<div class="mb-3" data-pgbox="' + esc(p.id) + '"><b>' + esc(p.judul) + '</b><div class="small mt-1" style="white-space:pre-wrap">' + esc(p.isi) + '</div>' + (p.lampiran ? '<div class="mt-2" data-pglamp="' + esc(p.id) + '"></div>' : '') +
+          (who ? '<button class="btn sm primary mt-2" type="button" data-pgread="' + esc(p.id) + '">' + ic('check', 14) + ' Tandai sudah dibaca</button>' : '') + '</div>';
+      }).join('') + '</div><div class="modal-foot"><button class="btn primary" type="button" id="chPgClose">Tutup</button></div></div>';
+    m.classList.add('open');
+    var close = function () { m.classList.remove('open'); rows.forEach(function (p) { seen[p.id] = hari; }); try { localStorage.setItem('ch_pg_seen', JSON.stringify(seen)); } catch (e) { /* abaikan */ } };
+    $('chPgX').onclick = close; $('chPgClose').onclick = close;
+    rows.forEach(function (p) { var b = m.querySelector('[data-pglamp="' + p.id + '"]'); if (b) CH.lampiran(b, p.id, p.lampiran, true); });
+    [].forEach.call(m.querySelectorAll('[data-pgread]'), function (b) {
+      b.onclick = function () { CH.write('stafPengumumanBaca', [b.getAttribute('data-pgread'), who], function () { b.outerHTML = CH.badge('Sudah dibaca', 'b-green'); }, null, b, 'Mencatat…'); };
+    });
+  };
+  if (who) call('stafPengumuman', [who], tampil, function () { /* diam */ }); else tampil(S.pengumuman || []);
+};
+(function () {
+  var _sb = CH.stafBoot;
+  CH.stafBoot = function () { var r = _sb.apply(this, arguments); var t = setInterval(function () { if (S.pengumuman !== undefined && !$('loginScreen').offsetParent && $('mainWrap') && !$('mainWrap').classList.contains('hidden')) { clearInterval(t); setTimeout(CH.pgPopup, 400); } }, 300); setTimeout(function () { clearInterval(t); }, 20000); return r; };
+})();
+
+/* ---------- Kepala Poli: satu menu "Dokumen & Alat" ---------- */
+function render_dokumen() {
+  var G = [['Buat Dokumen', [['usg', 'USG Kandungan', 'Hasil pemeriksaan USG'], ['panoramic', 'Panoramic', 'Hasil foto panoramic'], ['rehab', 'Jadwal Rehab', 'Kartu jadwal kunjungan terapi']]],
+    ['Surat Dokter', [['cuti', 'Ijin Cuti Dokter', 'Surat cuti dengan QR verifikasi'], ['jadwal', 'Ijin Perubahan Jadwal', 'Perubahan jadwal praktek'], ['sdr', 'Surat Istirahat (SDR)', 'Impor PDF Zicare, QR, kirim WhatsApp']]],
+    ['Alat', [['foto', 'Foto ke PDF', 'Gabungkan foto menjadi satu PDF']]]];
+  $('section-dokumen').innerHTML = CH.pageHead('Dokumen & Alat', 'Semua pembuatan dokumen, surat dokter, dan alat bantu ada di sini.') +
+    G.map(function (g) {
+      return '<h6 class="mt-3 mb-2">' + esc(g[0]) + '</h6><div class="grid cols-3" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">' + g[1].map(function (x) {
+        return '<button type="button" class="card" style="text-align:left;cursor:pointer" data-dk="' + x[0] + '"><div class="row-flex" style="gap:10px"><span style="color:var(--primary)">' + ic(NAV[x[0]] ? NAV[x[0]][0] : 'file', 22) + '</span><div><b>' + esc(x[1]) + '</b><div class="tiny muted">' + esc(x[2]) + '</div></div></div></button>';
+      }).join('') + '</div>';
+    }).join('');
+  [].forEach.call($('section-dokumen').querySelectorAll('[data-dk]'), function (b) { b.onclick = function () { go(b.getAttribute('data-dk')); }; });
+}

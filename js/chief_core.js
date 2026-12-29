@@ -9,13 +9,15 @@ CH.ACCESS = {
   lapor: 'spk', rehabmedik: 'spk', rusak: 'spk', info: 'spk',
   dash: 'pk', jwd: 'pk', hadir: 'pk', pgm: 'pk', mutu: 'pk', rapat: 'pk', pengumuman: 'pk', rusakrekap: 'pk',
   riwayat: 'k', statistik: 'k', arsip: 'k', rekap: 'k', kunjungan: 'k', komplain: 'k', iki: 'k', px: 'k', master: 'k', pengaturan: 'k',
-  dokter: 'k', template: 'k', pengguna: 'k'
+  dokter: 'k', template: 'k', pengguna: 'k', dokumen: 'k'
 };
+/* Kepala Poli: menu dokumen & alat digabung jadi satu menu "Dokumen & Alat" (di bawah Laporan) */
+CH.K_HIDE = ['usg', 'panoramic', 'rehab', 'cuti', 'jadwal', 'sdr', 'foto'];
 CH.NAV2 = {
   info: ['bell', 'Pengumuman'], pgm: ['bell', 'Kelola Pengumuman'], lapor: ['clipboard', 'Laporan Harian Poli'], rehabmedik: ['repeat', 'Rehab Medik Harian'], rusak: ['alert', 'Lapor Kerusakan'],
   dash: ['grid', 'Dashboard'], jwd: ['calendar', 'Jadwal Mingguan'], hadir: ['users', 'Kehadiran & Ketepatan'], mutu: ['pie', 'Indikator Mutu'], rusakrekap: ['alert', 'Rekap Kerusakan'],
   rekap: ['table', 'Rekap Laporan'], kunjungan: ['pie', 'Kunjungan Bulanan'], komplain: ['alert', 'Komplain'], iki: ['shield', 'Penilaian IKI'], px: ['lock', 'Poli Exclusive'],
-  master: ['briefcase', 'Data Master'], pengaturan: ['id', 'Pengaturan'], arsip: ['file', 'Arsip Surat']
+  dokumen: ['file', 'Dokumen & Alat'], master: ['briefcase', 'Data Master'], pengaturan: ['id', 'Pengaturan'], arsip: ['file', 'Arsip Surat']
 };
 /* kelompok menu (urutan sidebar) */
 CH.GROUPS = [
@@ -28,6 +30,7 @@ CH.GROUPS = [
   ['Mutu', ['mutu', 'komplain', 'rusakrekap']],
   ['Rapat & Layar TV', ['rapat', 'pgm', 'pengumuman']],
   ['Laporan', ['rekap', 'kunjungan', 'px', 'iki']],
+  ['Dokumen & Alat', ['dokumen']],
   ['Arsip', ['riwayat', 'arsip', 'statistik']],
   ['Pengaturan', ['master', 'dokter', 'template', 'pengguna', 'pengaturan']]
 ];
@@ -58,7 +61,7 @@ CH.applyAccess = function () {
   var m = CH.mode(), nav = document.getElementById('nav'), kids = [].slice.call(nav.children), anyInGroup = false, lastSep = null;
   kids.forEach(function (el) {
     if (el.className === 'sep') { if (lastSep) lastSep.style.display = anyInGroup ? '' : 'none'; lastSep = el; anyInGroup = false; return; }
-    var id = el.getAttribute('data-go'), ok = (CH.ACCESS[id] || 'k').indexOf(m) >= 0;
+    var id = el.getAttribute('data-go'), ok = (CH.ACCESS[id] || 'k').indexOf(m) >= 0 && !(m === 'k' && CH.K_HIDE.indexOf(id) >= 0);
     el.style.display = ok ? '' : 'none'; if (ok) anyInGroup = true;
   });
   if (lastSep) lastSep.style.display = anyInGroup ? '' : 'none';
@@ -76,6 +79,7 @@ go = function (id) {
   if (!NAV[id]) id = 'portal';
   if ((CH.ACCESS[id] || 'k').indexOf(CH.mode()) < 0) { toast('Akses ditolak', 'Menu ini tidak tersedia untuk peran Anda.', 'warn'); id = 'portal'; }
   _go0(id);
+  if (CH.mode() === 'k' && CH.K_HIDE.indexOf(id) >= 0) { [].forEach.call(document.querySelectorAll('#nav a'), function (a) { a.classList.toggle('active', a.getAttribute('data-go') === 'dokumen'); }); }
 };
 
 /* ---------- Panggilan server: mode staf lewat staf(kode, pengenal, nama, args) ---------- */
@@ -251,6 +255,7 @@ CH.form = function (title, fields, vals, onSave, o) {
     if (f.type === 'select') inp = '<select class="input" id="' + id + '">' + CH.opt(f.opts, v, f.empty) + '</select>';
     else if (f.type === 'textarea') inp = '<textarea class="input" id="' + id + '" rows="' + (f.rows || 3) + '" placeholder="' + esc(f.ph || '') + '">' + esc(v) + '</textarea>';
     else if (f.type === 'multi') { var sel = String(v).split(','); inp = '<div id="' + id + '" class="row-flex" style="flex-wrap:wrap;gap:6px 14px">' + f.opts.map(function (x) { return '<label class="check"><input type="checkbox" value="' + esc(x[0]) + '"' + (sel.indexOf(String(x[0])) >= 0 ? ' checked' : '') + '> ' + esc(x[1]) + '</label>'; }).join('') + '</div>'; }
+    else if (f.type === 'file') inp = '<input class="input" type="file" id="' + id + '" accept="' + esc(f.accept || '') + '">';
     else if (f.type === 'checkbox') inp = '<label class="check"><input type="checkbox" id="' + id + '"' + (String(v) === '1' || v === true ? ' checked' : '') + '> ' + esc(f.hint || 'Ya') + '</label>';
     else inp = '<input class="input" id="' + id + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '" placeholder="' + esc(f.ph || '') + '"' + (f.max !== undefined ? ' max="' + f.max + '"' : '') + (f.min !== undefined ? ' min="' + f.min + '"' : '') + (f.step ? ' step="' + f.step + '"' : '') + (f.type === 'number' ? ' inputmode="decimal"' : '') + (f.pw ? ' autocomplete="new-password"' : '') + '>';
     return '<div class="field mb-2"' + (f.w ? ' style="grid-column:span ' + f.w + '"' : '') + '><label>' + esc(f.label) + (f.req ? ' <span style="color:var(--danger)">*</span>' : '') + '</label>' + inp + (f.hint && f.type !== 'checkbox' ? '<div class="tiny muted mt-1">' + esc(f.hint) + '</div>' : '') + '</div>';
@@ -263,7 +268,7 @@ CH.form = function (title, fields, vals, onSave, o) {
   $('chFormOk').onclick = function () {
     var out = {};
     for (var i = 0; i < fields.length; i++) {
-      var f = fields[i], el = $('chf_' + f.k), v = f.type === 'checkbox' ? (el.checked ? '1' : '') : (f.type === 'multi' ? [].filter.call(el.querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; }).join(',') : el.value.trim());
+      var f = fields[i], el = $('chf_' + f.k), v = f.type === 'file' ? ((el.files && el.files[0]) || '') : f.type === 'checkbox' ? (el.checked ? '1' : '') : (f.type === 'multi' ? [].filter.call(el.querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; }).join(',') : el.value.trim());
       if (f.req && v === '') { $('chFormErr').textContent = f.label + ' wajib diisi.'; $('chFormErr').classList.remove('hidden'); el.focus(); return; }
       out[f.k] = v;
     }

@@ -1,6 +1,6 @@
 /* AMBULATORY DEPT — Chief MODUL E: navigasi floating pill (HP) untuk Staf, PJ, dan Kepala Poli */
 (function () {
-  CH.VER = '2.2.0';
+  CH.VER = '2.3.0';
   ICONS.home = '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>';
   ICONS.dots = '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>';
 
@@ -8,7 +8,7 @@
   CH.PILL = {
     s: [['portal', 'home', 'Beranda'], ['lapor', 'clipboard', 'Laporan'], ['rehabmedik', 'repeat', 'Rehab'], ['rusak', 'alert', 'Rusak']],
     p: [['dash', 'home', 'Dashboard'], ['jwd', 'calendar', 'Jadwal'], ['lapor', 'clipboard', 'Laporan'], ['portal', 'file', 'Dokumen']],
-    k: [['dash', 'home', 'Dashboard'], ['jwd', 'calendar', 'Jadwal'], ['rekap', 'table', 'Rekap'], ['portal', 'file', 'Dokumen']]
+    k: [['dash', 'home', 'Dashboard'], ['jwd', 'calendar', 'Jadwal'], ['rekap', 'table', 'Rekap'], ['dokumen', 'file', 'Dokumen']]
   };
   var bar = document.createElement('div'); bar.id = 'pillNav'; bar.className = 'pill-nav'; bar.style.display = 'none';
   var scrim = document.createElement('div'); scrim.id = 'pillScrim'; scrim.className = 'pill-scrim';
@@ -30,7 +30,7 @@
   CH.pillSheet = function () {
     var m = CH.mode(), h = '';
     CH.GROUPS.forEach(function (g) {
-      var items = g[1].filter(function (id) { return NAV[id] && (CH.ACCESS[id] || 'k').indexOf(m) >= 0 && id !== 'portal'; });
+      var items = g[1].filter(function (id) { return NAV[id] && (CH.ACCESS[id] || 'k').indexOf(m) >= 0 && id !== 'portal' && !(m === 'k' && CH.K_HIDE.indexOf(id) >= 0); });
       if (!items.length) return;
       h += (g[0] ? '<div class="pill-t">' + esc(g[0]) + '</div>' : '') + '<div class="pill-tiles">' + items.map(function (id) {
         return '<button type="button" class="pill-tile" data-pg="' + id + '"><i>' + ic(NAV[id][0], 20) + '</i><span>' + esc(NAV[id][1]) + '</span></button>';

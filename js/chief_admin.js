@@ -21,7 +21,39 @@ function render_dash() {
       '<div class="card"><h6 class="mb-2">Laporan belum masuk</h6>' + CH.table([{ h: 'Poli', k: 'poli' }, { h: 'Dokter', k: 'dokter' }, { h: 'Jam', k: 'jam' }], d.laporanBelum, { empty: 'Semua sesi hari ini sudah dilaporkan.' }) + '</div></div>';
     h += '<div class="grid cols-2"><div class="card"><h6 class="mb-2">Capaian indikator mutu</h6>' + CH.table([{ h: 'Indikator', k: 'nama' }, { h: 'Target', f: function (r) { return r.target === '' ? '<span class="muted">belum diatur</span>' : esc(r.arah + ' ' + r.target); } }, { h: 'Periode', k: 'periode' }, { h: 'Hasil', f: function (r) { return r.hasil === '' ? '–' : CH.badge(r.hasil + '%', capOk(r) ? 'b-green' : 'b-gold'); } }], d.capaian, { empty: 'Belum ada indikator.' }) + '</div>' +
       '<div class="card"><h6 class="mb-2">SIP petugas habis ≤ 90 hari</h6>' + CH.table([{ h: 'Nama', k: 'nama' }, { h: 'Berlaku s.d.', f: function (r) { return esc(CH.fmtTgl(r.sampai)); } }, { h: 'Status', f: function (r) { return r.lewat ? CH.badge('Sudah lewat', 'b-red') : CH.badge('Segera habis', 'b-gold'); } }], d.sip, { empty: 'Tidak ada SIP yang akan habis.' }) + '</div></div>';
+    el.innerHTML = h + (isAdmin() ? '<div id="dashLap" class="mt-3"></div>' : '');
+    if (isAdmin()) dashLaporan();
+  }, { ttl: 15000 });
+}
+/* ---------- Dashboard: ringkasan semua laporan (Kepala Poli) ---------- */
+CH.dlBulan = '';
+function dashLaporan() {
+  var box = $('dashLap'); if (!box) return;
+  var bln = CH.dlBulan || todayISO().substring(0, 7);
+  if (!box.innerHTML) box.innerHTML = '<div class="row-flex between mb-2" style="flex-wrap:wrap;gap:8px"><h6>Ringkasan laporan</h6><div class="row-flex" style="gap:8px"><label class="small muted" for="dlBln">Bulan</label><input class="input" type="month" id="dlBln" value="' + bln + '" style="width:auto"></div></div><div id="dlBody">' + CH.skel() + '</div>';
+  $('dlBln').onchange = function () { CH.dlBulan = this.value || bln; $('dlBody').innerHTML = CH.skel(); dashLaporan(); };
+  CH.read('chDashLaporan', [bln], function (d) {
+    var el = $('dlBody'); if (!el) return;
+    var T = d.harian.total, K = d.kunjungan, R = d.rehab, pp = function (v) { return v === null || v === undefined ? '–' : v; };
+    var kp = function (a, b) { var x = pp(a); return b === null || b === undefined || a === null ? x : x + ' (bln lalu ' + b + ')'; };
+    var h = '<div class="card mb-3"><div class="row-flex between mb-2" style="flex-wrap:wrap;gap:8px"><b>Laporan Harian Poli</b><button class="btn sm" type="button" data-dgo="rekap">Rekap lengkap</button></div>' +
+      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">' + [['Laporan masuk', T.laporan], ['Pasien daftar', T.daftar], ['Pasien datang', T.datang], ['Baru', T.baru], ['Lama', T.lama], ['Laki-laki', T.laki], ['Perempuan', T.perempuan], ['Tunai', T.tunai], ['BPJS', T.bpjs], ['Asuransi lain', T.asuransi], ['Rawat luka', T.rawat_luka], ['PRB', T.prb], ['Iter', T.iter]].map(function (x) { return CH.kpi(x[0], x[1]); }).join('') + '</div>' +
+      (d.harian.tren.length ? '<h6 class="mt-3 mb-2">Pasien datang per hari</h6>' + CH.bars(d.harian.tren.map(function (x) { return { l: x.tanggal.substring(8), v: x.datang }; }), { label: 'Tren pasien datang' }) : '') +
+      '<div class="grid cols-2 mt-3"><div><h6 class="mb-2">Per poli</h6>' + CH.table([{ h: 'Poli', k: 'nama' }, { h: 'Laporan', k: 'laporan', r: 1 }, { h: 'Datang', k: 'datang', r: 1 }], d.harian.perPoli, { empty: 'Belum ada laporan bulan ini.' }) + '</div>' +
+      '<div><h6 class="mb-2">Per dokter</h6>' + CH.table([{ h: 'Dokter', k: 'nama' }, { h: 'Datang', k: 'datang', r: 1 }, { h: '% tepat', r: 1, f: function (r) { return r.persenTepat === null ? '–' : r.persenTepat + '%'; } }], d.harian.perDokter, { empty: 'Belum ada laporan bulan ini.' }) + '</div></div></div>';
+    h += '<div class="grid cols-2 mb-3"><div class="card"><b>Rehab Medik Harian</b><div class="grid mt-2" style="grid-template-columns:repeat(2,1fr);gap:8px">' + CH.kpi('Total kunjungan', R.total) + CH.kpi('Hari terisi', R.hariIsi) + '</div>' +
+      '<div class="mt-2">' + CH.table([{ h: 'Ruangan', k: 'ruangan' }, { h: 'Jumlah', k: 'jumlah', r: 1 }], R.perRuangan, { empty: 'Belum ada laporan rehab bulan ini.' }) + '</div></div>' +
+      '<div class="card"><div class="row-flex between"><b>Kunjungan bulanan</b><button class="btn sm" type="button" data-dgo="kunjungan">Detail</button></div>' +
+      (K.ini && K.ini.total !== null ? '<div class="grid mt-2" style="grid-template-columns:repeat(2,1fr);gap:8px">' + CH.kpi('Total', K.ini.total, K.lalu && K.lalu.total !== null ? 'bulan lalu ' + K.lalu.total : '') + CH.kpi('Tunai / umum', K.ini.umum) + CH.kpi('BPJS', K.ini.bpjs) + CH.kpi('Asuransi lain', K.ini.lain) + '</div>' : '<div class="small muted mt-2">Belum ada data kunjungan bulan ini.</div>') +
+      '<div class="small mt-2">Poli Exclusive bulan ini: <b>' + pp(K.ini && K.ini.poli_exclusive) + '</b>' + (K.exclusive && K.exclusive.target ? ' • capaian tahun ini ' + K.exclusive.total + ' / target ' + K.exclusive.target + (K.exclusive.persen !== null ? ' (' + K.exclusive.persen + '%)' : '') : '') + '</div>' +
+      '<div class="row-flex mt-2" style="gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="dlPx">' + ic('lock', 14) + ' Data dari aplikasi Poli Exclusive</button><button class="btn sm" type="button" data-dgo="px">Buka detail</button></div><div id="dlPxOut" class="small mt-2"></div></div></div>';
+    h += '<div class="grid cols-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + CH.kpi('Komplain bulan ini', d.lain.komplainBulanIni, d.lain.komplainTerbuka + ' masih terbuka') + CH.kpi('Alat rusak (belum selesai)', d.lain.alatRusak) + '</div>';
     el.innerHTML = h;
+    [].forEach.call(el.querySelectorAll('[data-dgo]'), function (b) { b.onclick = function () { go(b.getAttribute('data-dgo')); }; });
+    $('dlPx').onclick = function () {
+      var b = this, o = $('dlPxOut'), a = d.dari, z = d.sampai; o.innerHTML = '<span class="muted">Mengambil…</span>'; b.disabled = true;
+      call('chPxFetch', [a, z, false], function (r) { b.disabled = false; o.innerHTML = 'Pendaftaran di aplikasi Poli Exclusive (' + esc(CH.fmtTgl(a)) + ' – ' + esc(CH.fmtTgl(z)) + '): <b>' + (r.jumlah !== undefined ? r.jumlah : r.rows.length) + '</b> baris. <span class="tiny muted">Diambil ' + esc(String(r.waktu).replace('T', ' ')) + '</span>'; }, function (m) { b.disabled = false; o.innerHTML = '<div class="alert err">' + esc(m) + '</div>'; });
+    };
   }, { ttl: 15000 });
 }
 function capOk(r) { if (r.target === '' || r.hasil === '') return true; return r.arah === '<=' ? Number(r.hasil) <= Number(r.target) : Number(r.hasil) >= Number(r.target); }
@@ -143,7 +175,7 @@ function render_pgm() {
   CH.read('chList', ['Pengumuman'], function (rows) {
     var el = $('pgList'); if (!el) return; var today = todayISO();
     el.innerHTML = CH.table([{ h: 'Judul', k: 'judul' }, { h: 'Berlaku', f: function (r) { return esc(CH.fmtTgl(r.berlaku_mulai) + (r.berlaku_sampai ? ' – ' + CH.fmtTgl(r.berlaku_sampai) : '')); } },
-      { h: 'Status', f: function (r) { var on = (!r.berlaku_mulai || r.berlaku_mulai <= today) && (!r.berlaku_sampai || r.berlaku_sampai >= today); return (on ? CH.badge('Aktif', 'b-green') : CH.badge('Tidak aktif', 'b-gold')) + (r.tampil_tv === '1' ? ' ' + CH.badge('TV', 'b-blue') : ''); } },
+      { h: 'Status', f: function (r) { var on = (!r.berlaku_mulai || r.berlaku_mulai <= today) && (!r.berlaku_sampai || r.berlaku_sampai >= today); return (on ? CH.badge('Aktif', 'b-green') : CH.badge('Tidak aktif', 'b-gold')) + (r.tampil_tv === '1' ? ' ' + CH.badge('TV', 'b-blue') : '') + (r.nama_lampiran ? ' ' + CH.badge('Lampiran', 'b-gold') : ''); } },
       { h: '', f: function (r) { return '<button class="btn sm" data-bc="' + r.id + '">Daftar baca</button> <button class="btn sm icon" data-pe="' + r.id + '">' + ic('edit', 14) + '</button> <button class="btn sm icon danger" data-pd="' + r.id + '">' + ic('trash', 14) + '</button>'; } }], rows.slice().reverse(), { empty: 'Belum ada pengumuman.' });
     var by = function (id) { return rows.filter(function (r) { return r.id === id; })[0]; };
     [].forEach.call(el.querySelectorAll('[data-pe]'), function (b) { b.onclick = function () { pgEdit(by(b.getAttribute('data-pe'))); }; });
@@ -157,8 +189,22 @@ function pgEdit(r) {
   CH.form(r ? 'Ubah pengumuman' : 'Pengumuman baru', [
     { k: 'judul', label: 'Judul', req: true, w: 2 }, { k: 'isi', label: 'Isi', type: 'textarea', rows: 5, req: true, w: 2 },
     { k: 'berlaku_mulai', label: 'Berlaku mulai', type: 'date', def: todayISO() }, { k: 'berlaku_sampai', label: 'Berlaku sampai', type: 'date' },
-    { k: 'tampil_tv', label: 'Layar TV', type: 'checkbox', hint: 'Tampilkan juga sebagai slide di layar TV pendaftaran', w: 2 }
-  ], r || {}, function (o, done, btn) { if (r) o.id = r.id; CH.write('chSave', ['Pengumuman', o], function () { done(); render_pgm(); }, function (m) { done(m); }, btn); });
+    { k: 'tampil_tv', label: 'Layar TV', type: 'checkbox', hint: 'Tampilkan juga sebagai slide di layar TV pendaftaran', w: 2 },
+    { k: 'lampiran', label: 'Lampiran (PDF / JPG / PNG)', type: 'file', accept: '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png', hint: (r && r.nama_lampiran ? 'Saat ini: ' + r.nama_lampiran + '. Pilih berkas baru untuk menggantinya. ' : '') + 'Maks 5 MB. Staf melihatnya langsung di pengumuman.', w: 2 }
+  ].concat(r && r.nama_lampiran ? [{ k: 'hapus_lampiran', label: 'Lampiran', type: 'checkbox', hint: 'Hapus lampiran yang ada', w: 2 }] : []), r || {}, function (o, done, btn) {
+    var file = o.lampiran, hapus = o.hapus_lampiran === '1'; delete o.lampiran; delete o.hapus_lampiran;
+    if (file && file.size > 5 * 1024 * 1024) { done('Lampiran terlalu besar (maks 5 MB).'); return; }
+    if (file && !/\.(pdf|jpe?g|png)$/i.test(file.name)) { done('Lampiran harus PDF, JPG, atau PNG.'); return; }
+    if (r) o.id = r.id;
+    var lampir = function (id, after) {
+      if (!file && !hapus) { after(); return; }
+      if (hapus && !file) { CH.write('chPgLampiranHapus', [id], function () { after(); }, function (m) { done('Tersimpan, tetapi lampiran gagal dihapus: ' + m); }, btn); return; }
+      var kirim = function (uri) { if (!uri) { done('Berkas lampiran tidak terbaca.'); return; } CH.write('chPgLampir', [id, uri, file.name], function () { after(); }, function (m) { done('Pengumuman tersimpan, tetapi lampiran gagal: ' + m); render_pgm(); }, btn, 'Mengunggah…'); };
+      if (/^image\//.test(file.type)) CH.fotoKecil(file, kirim);
+      else { var rd = new FileReader(); rd.onload = function () { kirim(rd.result); }; rd.onerror = function () { kirim(null); }; rd.readAsDataURL(file); }
+    };
+    CH.write('chSave', ['Pengumuman', o], function (saved) { lampir(saved.id, function () { done(); render_pgm(); }); }, function (m) { done(m); }, btn);
+  });
 }
 
 /* ---------- Data master (Petugas, Poli, Ruangan, Jadwal dokter, Libur/pengganti, Impor) ---------- */
