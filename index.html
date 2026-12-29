@@ -215,7 +215,7 @@
     function bootReport() {
       var el = document.getElementById('bootLog');
       if (!el || window.__booted) return;
-      var names = ['core', 'forms', 'admin', 'chief_core', 'chief_staf', 'chief_admin', 'chief_report'];
+      var names = ['core', 'forms', 'admin', 'chief_core', 'chief_staf', 'chief_admin', 'chief_report', 'chief_nav'];
       var lines = ['Status modul: ' + names.map(function (n) { return n + (window.__mods[n] ? ' ✔' : ' ✘'); }).join('  |  ')];
       if (window.__errs.length) lines.push('Error: ' + window.__errs.join(' ; '));
       lines.push('Modul bertanda ✘ berarti isi file JS_' + 'Core / JS_Forms / JS_Admin di proyek Apps Script belum sama dengan file asli.');
@@ -240,10 +240,11 @@
   <script src="js/chief_staf.js"></script>
   <script src="js/chief_admin.js"></script>
   <script src="js/chief_report.js"></script>
+  <script src="js/chief_nav.js"></script>
 
   <script>
     window.addEventListener('load', function () {
-      if (window.__mods.core && window.__mods.forms && window.__mods.admin && window.__mods.chief_core && window.__mods.chief_staf && window.__mods.chief_admin && window.__mods.chief_report && typeof initApp === 'function') {
+      if (window.__mods.core && window.__mods.forms && window.__mods.admin && window.__mods.chief_core && window.__mods.chief_staf && window.__mods.chief_admin && window.__mods.chief_report && window.__mods.chief_nav && typeof initApp === 'function') {
         try { initApp(); } catch (e) { window.__errs.push('initApp: ' + e.message); bootReport(); }
       } else {
         bootReport();

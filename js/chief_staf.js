@@ -135,11 +135,13 @@ function render_lapor() {
       '<div class="field"><label>Poli / layanan</label><select class="input" id="lpPoli">' + CH.opt(poliList.map(function (p) { return [p.id, p.nama + (p.politer ? ' (Lt ' + p.politer + ')' : '')]; }), '', '— pilih —') + '</select></div>' +
       '<div class="field"><label>Dokter</label><select class="input" id="lpDok"></select><div class="tiny muted mt-1" id="lpJam"></div></div>' +
       '<div class="field"><label>Asisten / perawat (boleh lebih dari satu)</label><div id="lpPt" class="row-flex" style="flex-wrap:wrap;gap:6px 14px">' +
-      (S.petugas || []).map(function (p) { return '<label class="check"><input type="checkbox" value="' + esc(p.id) + '"' + (p.id === who ? ' checked' : '') + '> ' + esc(p.panggilan || p.nama) + '</label>'; }).join('') + '</div></div>' +
+      (S.petugas || []).map(function (p) { return '<label class="check"><input type="checkbox" value="' + esc(p.id) + '"' + (p.id === who ? ' checked' : '') + '> ' + esc(p.panggilan || p.nama) + '</label>'; }).join('') + '</div>' +
+      '<input class="input mt-1" id="lpPtLain" maxlength="80" placeholder="' + ((S.petugas || []).length ? 'Nama lain (bila tidak ada di daftar); pisahkan dengan koma' : 'Ketik nama asisten / perawat; pisahkan dengan koma bila lebih dari satu') + '" autocomplete="off">' +
+      ((S.petugas || []).length ? '' : '<div class="tiny muted mt-1">Daftar petugas belum diisi Kepala Poli, jadi nama diketik manual.</div>') + '</div>' +
       '<div class="field"><label>Jam mulai praktik</label><input class="input" type="time" id="lpMulai"></div>' +
       '<div class="field"><label>Jam selesai</label><input class="input" type="time" id="lpSelesai"></div></div></form>' +
       '<div class="card mb-3"><h6 class="mb-2">Jumlah pasien</h6><div class="grid cols-3" id="lpNum">' +
-      [['daftar', 'Pasien mendaftar'], ['datang', 'Pasien datang'], ['baru', 'Pasien baru'], ['lama', 'Pasien lama'], ['laki', 'Laki-laki'], ['tunai', 'Pembayaran tunai'], ['rawat_luka', 'Rawat luka'], ['prb', 'PRB'], ['iter', 'Iter']].map(function (x) {
+      [['daftar', 'Pasien mendaftar'], ['datang', 'Pasien datang'], ['baru', 'Pasien baru'], ['laki', 'Laki-laki'], ['tunai', 'Pembayaran tunai'], ['rawat_luka', 'Rawat luka'], ['prb', 'PRB'], ['iter', 'Iter']].map(function (x) {
         return '<div class="field"><label>' + x[1] + '</label><input class="input" type="number" min="0" inputmode="numeric" id="lp_' + x[0] + '"></div>';
       }).join('') + '</div>' +
       '<h6 class="mt-3 mb-2">Asuransi lain (selain BPJS)</h6><div id="lpAsu"></div><button class="btn sm mt-1" type="button" id="lpAsuAdd">' + ic('plus', 14) + ' Tambah jenis asuransi</button>' +
@@ -182,29 +184,30 @@ function lapJam() {
   });
 }
 function lapHitung() {
-  var datang = lapNum('datang'), laki = lapNum('laki'), tunai = lapNum('tunai'), daftar = lapNum('daftar'), baru = lapNum('baru'), lama = lapNum('lama');
+  var datang = lapNum('datang'), laki = lapNum('laki'), tunai = lapNum('tunai'), daftar = lapNum('daftar'), baru = lapNum('baru'), lama = (isNaN(datang) || isNaN(baru)) ? NaN : datang - baru;
   var asu = 0; S.lap.asu.forEach(function (a) { asu += Math.round(Number(a.jumlah) || 0); });
   var perem = isNaN(datang) || isNaN(laki) ? '–' : datang - laki, bpjs = isNaN(datang) ? '–' : datang - ((isNaN(tunai) ? 0 : tunai) + asu);
-  $('lpHit').innerHTML = '<div class="row-flex" style="gap:24px;flex-wrap:wrap"><span>Perempuan (otomatis): <b>' + perem + '</b></span><span>BPJS (otomatis): <b' + (bpjs < 0 ? ' style="color:var(--danger)"' : '') + '>' + bpjs + '</b></span><span>Asuransi lain: <b>' + asu + '</b></span></div>';
+  $('lpHit').innerHTML = '<div class="row-flex" style="gap:24px;flex-wrap:wrap"><span>Perempuan (otomatis): <b>' + perem + '</b></span><span>BPJS (otomatis): <b' + (bpjs < 0 ? ' style="color:var(--danger)"' : '') + '>' + bpjs + '</b></span><span>Pasien lama (otomatis): <b' + (!isNaN(lama) && lama < 0 ? ' style="color:var(--danger)"' : '') + '>' + (isNaN(lama) ? '–' : lama) + '</b></span><span>Asuransi lain: <b>' + asu + '</b></span></div>';
   var w = [];
   if (!isNaN(datang) && !isNaN(daftar) && datang > daftar) w.push('Pasien datang lebih banyak daripada yang mendaftar — periksa lagi.');
-  if (!isNaN(datang) && !isNaN(baru) && !isNaN(lama) && baru + lama !== datang) w.push('Pasien baru + lama (' + (baru + lama) + ') tidak sama dengan pasien datang (' + datang + ').');
+  if (!isNaN(lama) && lama < 0) w.push('Pasien baru melebihi pasien datang.');
   if (!isNaN(datang) && !isNaN(laki) && laki > datang) w.push('Laki-laki melebihi pasien datang.');
   if (typeof bpjs === 'number' && bpjs < 0) w.push('Tunai + asuransi melebihi pasien datang (BPJS minus).');
   $('lpWarn').innerHTML = w.length ? '<div class="alert warn mt-2">' + ic('alert') + '<div>' + w.map(esc).join('<br>') + '</div></div>' : '';
 }
 function lapKirim() {
   lapAsuRead();
-  var dv = $('lpDok').value.split('|'), pt = [].filter.call($('lpPt').querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+  var dv = $('lpDok').value.split('|'), pt = [].filter.call($('lpPt').querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; }).concat(($('lpPtLain').value || '').split(',').map(function (n) { return n.replace(/\s+/g, ' ').trim(); }).filter(function (n) { return n.length >= 2; }).map(function (n) { return 'x:' + n; }));
   var asu = S.lap.asu.filter(function (a) { return String(a.jenis).trim(); }).map(function (a) { return { jenis: a.jenis.trim(), jumlah: Math.round(Number(a.jumlah) || 0) }; });
   var f = { tanggal: $('lpTgl').value, id_poli: $('lpPoli').value, id_dokter: dv[0] || '', nama_dokter: dv[1] || '', id_petugas: pt.join(','), jam_mulai: $('lpMulai').value, jam_selesai: $('lpSelesai').value, catatan: $('lpCat').value.trim(), asuransi: asu };
-  ['daftar', 'datang', 'baru', 'lama', 'laki', 'tunai', 'rawat_luka', 'prb', 'iter'].forEach(function (k) { var v = lapNum(k); f[k] = isNaN(v) ? (k === 'daftar' || k === 'datang' || k === 'rawat_luka' ? '' : 0) : v; });
+  ['daftar', 'datang', 'baru', 'laki', 'tunai', 'rawat_luka', 'prb', 'iter'].forEach(function (k) { var v = lapNum(k); f[k] = isNaN(v) ? (k === 'daftar' || k === 'datang' || k === 'baru' || k === 'rawat_luka' ? '' : 0) : v; });
   var miss = [];
-  if (!f.id_poli) miss.push('Poli'); if (!f.nama_dokter) miss.push('Dokter'); if (!pt.length) miss.push('Asisten'); if (!f.jam_mulai) miss.push('Jam mulai'); if (!f.jam_selesai) miss.push('Jam selesai');
-  if (f.daftar === '') miss.push('Pasien mendaftar'); if (f.datang === '') miss.push('Pasien datang'); if (f.rawat_luka === '') miss.push('Rawat luka');
+  if (!f.id_poli) miss.push('Poli'); if (!f.nama_dokter) miss.push('Dokter'); if (!pt.length) miss.push('Asisten / perawat'); if (!f.jam_mulai) miss.push('Jam mulai'); if (!f.jam_selesai) miss.push('Jam selesai');
+  if (f.daftar === '') miss.push('Pasien mendaftar'); if (f.datang === '') miss.push('Pasien datang'); if (f.baru === '') miss.push('Pasien baru'); if (f.rawat_luka === '') miss.push('Rawat luka');
   if (miss.length) { toast('Belum lengkap', 'Isi: ' + miss.join(', ') + '.', 'warn'); return; }
+  if (f.baru > f.datang) { toast('Periksa lagi', 'Pasien baru melebihi pasien datang.', 'warn'); return; }
   var poli = (S.poli || []).filter(function (p) { return p.id === f.id_poli; })[0], perem = f.datang - f.laki, asuT = asu.reduce(function (s, a) { return s + a.jumlah; }, 0), bpjs = f.datang - (f.tunai + asuT);
-  confirmBox('Kirim laporan ' + (poli ? poli.nama : '') + ' • ' + f.nama_dokter + ' • ' + CH.fmtTgl(f.tanggal) + '?  Daftar ' + f.daftar + ', datang ' + f.datang + ' (L ' + f.laki + ' / P ' + perem + '), tunai ' + f.tunai + ', BPJS ' + bpjs + ', asuransi ' + asuT + ', rawat luka ' + f.rawat_luka + '.', function () {
+  confirmBox('Kirim laporan ' + (poli ? poli.nama : '') + ' • ' + f.nama_dokter + ' • ' + CH.fmtTgl(f.tanggal) + '?  Daftar ' + f.daftar + ', datang ' + f.datang + ' (baru ' + f.baru + ' / lama ' + (f.datang - f.baru) + ', L ' + f.laki + ' / P ' + perem + '), tunai ' + f.tunai + ', BPJS ' + bpjs + ', asuransi ' + asuT + ', rawat luka ' + f.rawat_luka + '.', function () {
     CH.write('stafLapor', [f], function (d) {
       toast(d.ganda ? 'Tersimpan (ditandai ganda)' : 'Laporan terkirim', d.ganda ? 'Sesi ini sudah pernah dilaporkan.' : (d.menit_terlambat !== '' ? 'Keterlambatan dokter: ' + d.menit_terlambat + ' menit (toleransi ' + d.toleransi + ').' : 'Terima kasih.'), d.ganda ? 'warn' : undefined);
       render_lapor();
