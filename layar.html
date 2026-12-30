@@ -238,7 +238,7 @@
     if (stopped) return;
     google.script.run.withSuccessHandler(applyAntri).withFailureHandler(function () {}).layarAntrian(KEY, FLOOR);
   }
-  setInterval(pollAntri, 4000); setTimeout(pollAntri, 1500);
+  setInterval(pollAntri, 6000); setTimeout(pollAntri, 1500);
 
   var stopped = false;
   function load() {

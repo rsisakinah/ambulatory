@@ -34,6 +34,22 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## Poli Exclusive dibaca langsung dari Spreadsheet (v2.4.0)
+Menu **Poli Exclusive** kini membaca **langsung dari Google Spreadsheet Poli Exclusive** (tanpa tautan laporan dan **tanpa memakai kuota UrlFetch**), sehingga galat "Tautan laporan tidak berlaku" dan "urlfetch" tidak muncul lagi di menu ini.
+- Ganti **`Chief.gs`** (Kode.gs tidak berubah dari v2.3.1; bila belum, ganti juga) → Deploy versi baru → push ZIP.
+- **Wajib:** spreadsheet Poli Exclusive harus **dibagikan (minimal Penampil)** ke akun Google pemilik script ini (akun yang men-deploy). Tanpa itu muncul pesan "Spreadsheet Poli Exclusive tidak bisa dibuka".
+- Bawaan: spreadsheet `1iYPjud4VU5kcML3aWOFWN9lDcMaH7TeW4vyR6pUwjpg`, tab dengan `gid=1386743217`. Bila berubah, isi Script Properties `PX_SHEET_ID` dan/atau `PX_GID`.
+- Sistem mencari baris judul (yang memuat kolom **Tanggal** dan **Nama …**) di 15 baris pertama tab itu, lalu menyesuaikan kolom berdasarkan nama judul — urutan kolom bebas. Format tanggal yang dikenali: tanggal Sheets, `2026-12-05`, `05/12/2026`.
+- Privasi tetap: nama pasien disamarkan di layar, No. WA/HP/alamat/NIK dikosongkan, No. RM ditutup. "Unduh lengkap (rahasia)" hanya Kepala Poli dan dicatat di log.
+- Cara lama (lewat tautan laporan) masih ada sebagai cadangan: isi `PX_MODE` = `api` beserta `PX_URL` dan `PX_KODE`.
+- Catatan jujur: struktur kolom spreadsheet itu belum bisa saya buka sendiri, jadi kecocokan judul kolom perlu dicek sekali di aplikasi. Bila ada kolom/angka yang tidak sesuai, kirim judul kolomnya, nanti saya sesuaikan.
+
+## Perbaikan kuota UrlFetch (v2.3.1)
+Pesan "Layanan terlalu sering diminta di hari yang sama: urlfetch" berarti jatah panggilan keluar Google (±20.000/hari akun biasa) habis. Penyebab utama: **layar TV antrean Zicare** menarik data tiap 4 detik, sehingga satu TV yang menyala 24 jam sudah memakai ±21.000 panggilan. Selama kuota habis, Poli Exclusive, antrean TV, dan kirim WhatsApp (Fonnte) ikut berhenti. Kuota pulih otomatis ±15.00 WIB.
+- Ganti **`Kode.gs`** dan **`Chief.gs`** lalu Deploy versi baru; push ZIP (layar TV kini menarik tiap 6 detik).
+- Server kini memakai cache 12 detik, hanya aktif **06:00–20:00 WIB**, dan berhenti 10 menit bila kuota habis. Dapat diatur di tabel Pengaturan (config): `antrianJam` (contoh `06:00-20:00`), `antrianCache` (detik, 5–60), `antrianOn` = `off` untuk mematikan antrean TV.
+- Matikan juga tab/TV yang tidak dipakai.
+
 ## Yang berubah di v2.3.0
 - **Laporan Harian Poli:** isi *Pasien baru* saja; *Pasien lama* terhitung otomatis (= datang − baru). Pasien baru tidak boleh melebihi jumlah datang.
 - **Asisten/Perawat:** pilih dari daftar petugas (Data Master → Petugas) **dan/atau** ketik nama manual (pisahkan koma). Daftar tidak muncul bila Data Master → Petugas masih kosong; nama manual tetap bisa dipakai.
