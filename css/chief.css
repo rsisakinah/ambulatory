@@ -30,3 +30,11 @@
   .pill-tile i{width:44px;height:44px;border-radius:14px;background:var(--primary-soft);display:grid;place-items:center;color:var(--primary)}
   .pill-ver{margin-top:10px;text-align:center}
 }
+
+/* Poli Exclusive / Vaksin: pilihan modul & tab */
+.seg { display:inline-flex; background:var(--primary-soft); border-radius:12px; padding:4px; gap:2px; max-width:100%; }
+.seg button { border:0; background:transparent; padding:9px 16px; border-radius:9px; font:600 14px inherit; font-family:inherit; color:var(--muted,#64748b); cursor:pointer; }
+.seg button.on { background:var(--surface,#fff); color:var(--text,#0f172a); box-shadow:0 1px 3px rgba(0,0,0,.15); }
+.tabs { display:flex; gap:22px; border-bottom:1px solid var(--line,#e5e7eb); overflow-x:auto; }
+.tabs button { border:0; background:transparent; padding:10px 2px; font:600 14px inherit; font-family:inherit; color:var(--muted,#64748b); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+.tabs button.on { color:var(--text,#0f172a); border-bottom-color:#C9A24A; }

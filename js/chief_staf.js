@@ -4,7 +4,7 @@
 CH.ref = function (cb) {
   if (S.petugas && S.poli) { cb(); return; }
   call('chStafInit', [], function (d) {
-    S.petugas = d.petugas; S.poli = d.poli; S.ruangan = d.ruangan; S.jadwalHariIni = d.jadwalHariIni; S.pengumuman = d.pengumuman; S.toleransi = d.toleransi; S.tanggal = d.tanggal;
+    S.petugas = d.petugas; S.poli = d.poli; S.ruangan = d.ruangan; S.jadwalHariIni = d.jadwalHariIni; S.dokterPoli = d.dokterPoli || {}; S.pengumuman = d.pengumuman; S.toleransi = d.toleransi; S.tanggal = d.tanggal;
     cb();
   });
 };
@@ -170,10 +170,11 @@ function lapAsuRead() { [].forEach.call($('lpAsu').querySelectorAll('input'), fu
 function lapNum(k) { var v = $('lp_' + k).value; return v === '' ? NaN : Math.round(Number(v)); }
 function lapDokter() {
   var poli = $('lpPoli').value, tgl = $('lpTgl').value, rows = (tgl === CH.today() ? (S.jadwalHariIni || []) : []).filter(function (r) { return r.id_poli === poli && !r.libur; });
-  var list = rows.map(function (r) { return [(r.id_dokter || '') + '|' + (r.pengganti || r.nama_dokter), (r.pengganti || r.nama_dokter) + ' (' + r.jam_mulai + ')']; });
-  var seen = {}; rows.forEach(function (r) { seen[r.nama_dokter] = 1; });
-  (S.doctors || []).forEach(function (d) { if (!seen[d.NamaDokter]) list.push([d.ID + '|' + d.NamaDokter, d.NamaDokter]); });
-  $('lpDok').innerHTML = CH.opt(list, list.length && rows.length ? list[0][0] : '', '— pilih dokter —');
+  var list = [], seen = {}, ids = {};
+  (S.dokterPoli && S.dokterPoli[poli] || []).forEach(function (d) { ids[d.nama] = d.id; });
+  rows.forEach(function (r) { var n = r.pengganti || r.nama_dokter; if (seen[n]) return; seen[n] = 1; list.push([(r.id_dokter || ids[n] || '') + '|' + n, n + ' (' + r.jam_mulai + ')']); });
+  (S.dokterPoli && S.dokterPoli[poli] || []).forEach(function (d) { if (!seen[d.nama]) { seen[d.nama] = 1; list.push([(d.id || '') + '|' + d.nama, d.nama]); } });
+  $('lpDok').innerHTML = CH.opt(list, list.length && rows.length ? list[0][0] : '', poli ? (list.length ? '— pilih dokter —' : '— belum ada jadwal dokter untuk poli ini —') : '— pilih poli dulu —');
   lapJam();
 }
 function lapJam() {

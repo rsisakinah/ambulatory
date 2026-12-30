@@ -34,6 +34,25 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## Menu Poli Exclusive & Vaksin Internasional (v2.5.0)
+Menu **Poli Exclusive** (khusus Kepala Poli) dibuat ulang mengikuti tampilan aplikasi Poli Exclusive:
+- Dua modul: **Poli Exclusive** dan **Vaksin Internasional**; masing-masing punya tab **Laporan & Grafik** dan **Data Pendaftaran**.
+- **Data Pendaftaran**: filter Dari/Sampai tanggal, Dokter, Penjamin, Sasa/Lama, Status, Cari (Nama/RM), tombol cepat *Hari ini* / *Bulan ini*, penanda Terdaftar / WA Booking / Batal, dan unduhan **Excel** serta **PDF** (kop biru tua + garis emas, ringkasan Total/Baru/Lama/Batal, nomor halaman).
+- **Laporan & Grafik**: ringkasan, pasien per hari, per dokter, per penjamin, Sasa/Lama (Vaksin: per paket & per vaksin). Tab ini saya susun sendiri karena tampilan aslinya belum saya lihat — kirim tangkapan layarnya bila ingin disamakan.
+- Nama pasien & No. RM kini **tampil penuh** (sama seperti di tautan, hanya untuk Kepala Poli). Centang *Samarkan nama & No. RM* bila dilihat di depan orang lain. NIK, No. HP, alamat, dan catatan **tidak pernah** dikirim ke layar. Unduhan Excel/PDF dicatat di log.
+- Sumber data tetap spreadsheet Poli Exclusive (tab `gid=1386743217`). Kolom dicocokkan menurut judul: Tanggal, Jam (atau Pagi/Sore), Nama Pasien, No RM, Sasa/Lama, Jenis Pasien, Nama Dokter, Status. *WA Booking* dihitung dari kolom Onsite/Appointment (Appointment) atau Status/Sumber yang memuat "booking"/"WA"; *Batal* dari Status yang memuat "batal".
+- **Vaksin Internasional** membaca tab yang namanya memuat kata "vaksin" di spreadsheet yang sama. Bila datanya di tab/spreadsheet lain, isi Script Properties `VK_GID` (gid tab) dan/atau `VK_SHEET_ID`. Kolom: Tanggal, Jam, Nama, Paket, Vaksin/batch.
+- Pasang: ganti `Chief.gs`, Deploy versi baru, push ZIP. Penanda versi 2.5.0.
+
+## Dokter laporan, impor petugas, dokter per poli (v2.4.1)
+- **Nama dokter di Laporan Harian** kini hanya dokter dari **jadwal dokter yang diimpor** (bukan daftar dokter untuk surat). Nama yang tersimpan di laporan = nama dari impor.
+- **Pilihan dokter mengikuti poli**: di Laporan Harian dan form Jadwal Mingguan, dokter yang tampil hanya dokter pada poli yang dipilih. Pilih poli dulu, baru dokter. Filter dokter di menu Laporan juga memakai nama dari impor.
+- **Impor petugas cukup nama saja**: kolom tunggal `nama_lengkap`. Nomor SIP, masa berlaku SIP, No. WA, jabatan, dsb. bisa diisi kapan saja lewat Data Master → Petugas → ubah.
+- Pasang: ganti `Chief.gs`, Deploy versi baru, push ZIP.
+
+## Impor jadwal dokter (perbaikan)
+Impor jadwal tidak lagi menolak dokter/poli yang belum ada di Data Master: **poli baru dibuat otomatis** (ditandai "Poli baru akan dibuat" di pratinjau) dan dokter yang belum ada tetap diimpor menurut nama (cocok juga bila beda titik/spasi). Hanya jam salah, hari salah, atau baris ganda yang masih ditolak. Cukup ganti `Chief.gs` dan Deploy versi baru.
+
 ## Poli Exclusive dibaca langsung dari Spreadsheet (v2.4.0)
 Menu **Poli Exclusive** kini membaca **langsung dari Google Spreadsheet Poli Exclusive** (tanpa tautan laporan dan **tanpa memakai kuota UrlFetch**), sehingga galat "Tautan laporan tidak berlaku" dan "urlfetch" tidak muncul lagi di menu ini.
 - Ganti **`Chief.gs`** (Kode.gs tidak berubah dari v2.3.1; bila belum, ganti juga) → Deploy versi baru → push ZIP.

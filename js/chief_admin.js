@@ -102,7 +102,7 @@ function jwdLoad() {
 }
 function jwdEdit(j, tgl) {
   var days = []; for (var i = 0; i < 6; i++) { var t = CH.addDays(CH.wk, i); days.push([t, CH.hariTgl(t)]); }
-  var docs = (S.doctors || []).map(function (d) { return [d.NamaDokter, d.NamaDokter]; });
+  var docs = j ? CH.dokterDiPoli(j.id_poli) : [];
   var v = j || { tanggal: tgl || days[0][0] };
   var del = j ? '<button class="btn danger" type="button" id="jwDel" style="margin-right:auto">Hapus sesi</button>' : '';
   CH.form(j ? 'Ubah sesi' : 'Sesi baru', [
@@ -113,10 +113,12 @@ function jwdEdit(j, tgl) {
     { k: 'id_petugas', label: 'Petugas (boleh lebih dari satu)', type: 'multi', opts: (S.petugas || []).map(function (p) { return [p.id, p.nama]; }), w: 2 },
     { k: 'catatan', label: 'Catatan', w: 2 }
   ], v, function (o, done, btn) {
-    var dk = (S.doctors || []).filter(function (d) { return d.NamaDokter === o.nama_dokter; })[0];
-    var obj = { id: j ? j.id : '', tanggal: o.tanggal, id_poli: o.id_poli, nama_dokter: o.nama_dokter, id_dokter: dk ? dk.ID : '', jam_mulai: o.jam_mulai, jam_selesai: o.jam_selesai, id_petugas: o.id_petugas, jam_datang_rencana: j ? j.jam_datang_rencana : '', catatan: o.catatan };
+    var dk = ((S.dokterPoli || {})[o.id_poli] || []).filter(function (d) { return d.nama === o.nama_dokter; })[0];
+    var obj = { id: j ? j.id : '', tanggal: o.tanggal, id_poli: o.id_poli, nama_dokter: o.nama_dokter, id_dokter: dk ? dk.id : '', jam_mulai: o.jam_mulai, jam_selesai: o.jam_selesai, id_petugas: o.id_petugas, jam_datang_rencana: j ? j.jam_datang_rencana : '', catatan: o.catatan };
     CH.write('chSave', ['Jadwal', obj], function () { done(); render_jwd(); }, function (m) { done(m); }, btn);
   }, { extra: del });
+  $('chf_id_poli').onchange = function () { var cur = $('chf_nama_dokter').value; $('chf_nama_dokter').innerHTML = CH.opt(CH.dokterDiPoli(this.value), cur, this.value ? '— tanpa dokter (tugas) —' : '— pilih poli dulu —'); };
+  if (!j) $('chf_nama_dokter').innerHTML = CH.opt([], '', '— pilih poli dulu —');
   if (j) $('jwDel').onclick = function () { confirmBox('Hapus sesi ini?', function () { CH.write('chRemove', ['Jadwal', j.id], function () { $('chFormModal').classList.remove('open'); render_jwd(); }); }); };
 }
 
@@ -251,7 +253,8 @@ function mRuangan() {
     { title: 'ruangan', sort: function (a, b) { return Number(a.urutan) - Number(b.urutan); } });
 }
 function mJd() {
-  var docs = (S.doctors || []).map(function (d) { return [d.NamaDokter, d.NamaDokter]; }), pm = {}; (S.poli || []).forEach(function (p) { pm[p.id] = p.nama; });
+  var dn = {}; (S.doctors || []).forEach(function (d) { dn[d.NamaDokter] = 1; }); Object.keys(S.dokterPoli || {}).forEach(function (k) { S.dokterPoli[k].forEach(function (d) { dn[d.nama] = 1; }); });
+  var docs = Object.keys(dn).sort().map(function (n) { return [n, n]; }), pm = {}; (S.poli || []).forEach(function (p) { pm[p.id] = p.nama; });
   CH.crudTable('JadwalDokter', [{ h: 'Dokter', k: 'nama_dokter' }, { h: 'Poli', f: function (r) { return esc(pm[r.id_poli] || '?'); } }, { h: 'Hari', k: 'hari' }, { h: 'Jam', f: function (r) { return esc(r.jam_mulai + (r.jam_selesai ? '–' + r.jam_selesai : '')); } }, { h: 'Berlaku mulai', f: function (r) { return esc(CH.fmtTgl(r.berlaku_mulai)); } }],
     function () { return [{ k: 'nama_dokter', label: 'Dokter', type: 'select', opts: docs, empty: '— pilih —', req: true }, { k: 'id_poli', label: 'Poli', type: 'select', opts: (S.poli || []).map(function (p) { return [p.id, p.nama]; }), empty: '— pilih —', req: true }, { k: 'hari', label: 'Hari', type: 'select', opts: ['Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu'].map(function (h) { return [h, h]; }), req: true }, { k: 'jam_mulai', label: 'Jam mulai', type: 'time', req: true }, { k: 'jam_selesai', label: 'Jam selesai', type: 'time' }, { k: 'berlaku_mulai', label: 'Berlaku mulai', type: 'date', def: todayISO(), req: true, hint: 'Saat jam berubah, tambah baris baru dengan tanggal berlaku baru — riwayat lama tetap tersimpan.' }]; },
     { title: 'jam praktik', canDelete: true, hint: 'Versi dengan tanggal berlaku terbaru yang dipakai.', sort: function (a, b) { return a.nama_dokter.localeCompare(b.nama_dokter) || a.hari.localeCompare(b.hari); } });
@@ -294,7 +297,7 @@ CH.rowsToObjects = function (rows) {
   return rows.slice(1).map(function (r) { var o = {}; head.forEach(function (h, i) { if (h) o[h] = r[i] === undefined || r[i] === null ? '' : String(r[i]).trim(); }); return o; });
 };
 CH.IMPOR = {
-  petugas: { label: 'Petugas', head: 'nama_lengkap,nama_panggilan,jabatan,poli_utama,nomor_sip,masa_berlaku_sip,no_wa', ex: 'Siti Aminah,Siti,Perawat,Poli Anak,SIP-123,2027-05-31,081234567890' },
+  petugas: { label: 'Petugas', head: 'nama_lengkap', ex: 'Siti Aminah' },
   jam_dokter: { label: 'Jam praktik dokter', head: 'nama_dokter,poli,hari,jam_mulai,jam_selesai,berlaku_mulai', ex: 'dr. Andi Sp.A,Poli Anak,Senin,08:00,12:00,2026-01-01' },
   poli: { label: 'Poli & layanan', head: 'nama,politer,jenis', ex: 'Poli Anak,2,poli' }
 };

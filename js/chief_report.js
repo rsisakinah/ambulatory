@@ -9,7 +9,7 @@ function render_rekap() {
       '<div class="card mb-3"><div class="grid cols-4" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="field"><label>Dari</label><input class="input" type="date" id="rkDari" value="' + t.substring(0, 8) + '01"></div><div class="field"><label>Sampai</label><input class="input" type="date" id="rkSampai" value="' + t + '"></div>' +
       '<div class="field"><label>Poli</label><select class="input" id="rkPoli">' + CH.opt((S.poli || []).map(function (p) { return [p.id, p.nama]; }), '', 'Semua') + '</select></div>' +
       '<div class="field"><label>Petugas</label><select class="input" id="rkPt">' + CH.petugasOpt('', 'Semua') + '</select></div>' +
-      '<div class="field"><label>Dokter</label><select class="input" id="rkDok">' + CH.opt((S.doctors || []).map(function (d) { return [d.NamaDokter, d.NamaDokter]; }), '', 'Semua') + '</select></div></div>' +
+      '<div class="field"><label>Dokter</label><select class="input" id="rkDok">' + CH.opt((function () { var n = {}; Object.keys(S.dokterPoli || {}).forEach(function (k) { S.dokterPoli[k].forEach(function (d) { n[d.nama] = 1; }); }); return Object.keys(n).sort().map(function (x) { return [x, x]; }); })(), '', 'Semua') + '</select></div></div>' +
       '<div class="row-flex mt-2" style="gap:8px"><button class="btn primary" id="rkGo">Tampilkan</button><button class="btn" id="rkPdf" disabled>' + ic('download', 14) + ' PDF</button><button class="btn" id="rkXls" disabled>' + ic('download', 14) + ' Excel</button></div></div><div id="rkBody"></div>';
     $('rkGo').onclick = rkLoad; rkLoad();
   });
@@ -66,29 +66,106 @@ function render_kunjungan() {
   }, { ttl: 10000 });
 }
 
-/* ---------- Poli Exclusive (API pihak ketiga, hanya Kepala Poli; data pasien disamarkan) ---------- */
-function render_px() {
-  var t = todayISO();
-  $('section-px').innerHTML = CH.pageHead('Poli Exclusive', 'Data diambil langsung dari aplikasi Poli Exclusive (tidak disimpan di sini). Nama pasien disamarkan di layar.') +
-    '<div class="card"><div class="row-flex" style="gap:8px;flex-wrap:wrap"><div class="field"><label>Dari</label><input class="input" type="date" id="pxDari" value="' + t.substring(0, 8) + '01"></div><div class="field"><label>Sampai</label><input class="input" type="date" id="pxSampai" value="' + t + '"></div><button class="btn primary" id="pxGo" style="align-self:flex-end">Ambil data</button><button class="btn danger" id="pxFull" style="align-self:flex-end">' + ic('download', 14) + ' Unduh lengkap (rahasia)</button></div><div id="pxBody" class="mt-3"></div></div>';
-  $('pxGo').onclick = function () {
-    $('pxBody').innerHTML = CH.skel();
-    call('chPxFetch', [$('pxDari').value, $('pxSampai').value, false], function (d) { pxShow(d.rows, d.waktu); }, function (m) { $('pxBody').innerHTML = '<div class="alert err">' + esc(m) + '</div>'; });
-  };
-  $('pxFull').onclick = function () {
-    confirmBox('Unduhan lengkap berisi data pasien yang RAHASIA (nama, No. RM). Jangan disebarkan. Unduhan ini dicatat di log. Lanjutkan?', function () {
-      CH.write('chPxFetch', [$('pxDari').value, $('pxSampai').value, true], function (d) {
-        if (!d.rows.length) { toast('Tidak ada data', 'Rentang tanggal ini kosong.', 'warn'); return; }
-        var keys = Object.keys(d.rows[0]); CH.download('poli_exclusive_RAHASIA_' + $('pxDari').value + '_' + $('pxSampai').value + '.csv', 'text/csv;charset=utf-8', CH.csv(keys, d.rows.map(function (r) { return keys.map(function (k) { return r[k]; }); })));
-        toast('Terunduh', d.peringatan || 'Data rahasia.', 'warn');
-      }, null, $('pxFull'), 'Mengambil…');
-    });
-  };
+/* ---------- Poli Exclusive & Vaksin Internasional (dibaca dari Spreadsheet; hanya Kepala Poli) ---------- */
+CH.px = CH.px || { mod: 'exclusive', tab: 'data', rows: null, samar: false, dari: '', sampai: '' };
+var PX_ALAMAT = 'Jl. R.A Basuni No.12, Jampirogo, Kec. Sooko, Kabupaten Mojokerto, Jawa Timur 61361 · 0853-4955-5542';
+function pxNama() { return CH.px.mod === 'vaksin' ? 'Poli Vaksin Internasional RSI Sakinah' : 'Poli Exclusive Sakinah'; }
+function pxHitung(rows) {
+  var o = { total: rows.length, baru: 0, lama: 0, batal: 0, wa: 0, terdaftar: 0 };
+  rows.forEach(function (r) { if (r.status === 'Batal') o.batal++; else o.terdaftar++; if (r.sasa_lama === 'Sasa') o.baru++; else if (r.sasa_lama === 'Lama') o.lama++; if (r.wa) o.wa++; });
+  return o;
 }
-function pxShow(rows, waktu) {
-  if (!rows.length) { $('pxBody').innerHTML = CH.empty('Tidak ada data pada rentang ini.'); return; }
-  var keys = Object.keys(rows[0]);
-  $('pxBody').innerHTML = '<div class="small muted mb-2">' + rows.length + ' baris • diambil ' + esc(String(waktu).replace('T', ' ')) + '</div>' + CH.table(keys.map(function (k) { return { h: k.replace(/_/g, ' '), k: k }; }), rows.slice(0, 500)) + (rows.length > 500 ? '<div class="tiny muted mt-1">Menampilkan 500 baris pertama.</div>' : '');
+function pxGroup(rows, key) { var m = {}; rows.forEach(function (r) { var k = r[key] || '(kosong)'; m[k] = (m[k] || 0) + 1; }); return Object.keys(m).map(function (k) { return { l: k, v: m[k] }; }).sort(function (a, b) { return b.v - a.v; }); }
+function pxHbars(items) {
+  if (!items.length) return CH.empty('Belum ada data.');
+  var mx = Math.max.apply(null, items.map(function (x) { return x.v; }).concat([1]));
+  return items.map(function (x) { return '<div style="display:grid;grid-template-columns:minmax(90px,38%) 1fr 36px;gap:8px;align-items:center;margin:5px 0;font-size:13px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(x.l) + '">' + esc(x.l) + '</div><div style="background:var(--line,#e5e7eb);border-radius:4px;height:10px"><div style="width:' + Math.max(3, Math.round(x.v / mx * 100)) + '%;height:10px;border-radius:4px;background:var(--primary)"></div></div><div style="text-align:right;font-weight:600">' + x.v + '</div></div>'; }).join('');
+}
+function pxFiltered() {
+  var c = CH.px, rows = c.rows || [], g = function (id) { var e = $(id); return e ? e.value : ''; }, q = g('pxCari').trim().toLowerCase();
+  return rows.filter(function (r) {
+    if (c.mod === 'vaksin') return !q || (r.nama + ' ' + r.no).toLowerCase().indexOf(q) >= 0;
+    return (!g('pxDok') || r.dokter === g('pxDok')) && (!g('pxPen') || r.penjamin === g('pxPen')) && (!g('pxSl') || r.sasa_lama === g('pxSl')) && (!g('pxSt') || r.status === g('pxSt')) && (!q || (r.nama + ' ' + r.rm).toLowerCase().indexOf(q) >= 0);
+  });
+}
+function pxCols() {
+  var vk = CH.px.mod === 'vaksin';
+  return vk ? [{ h: 'No', k: 'no' }, { h: 'Tanggal', f: function (r) { return esc(CH.fmtTgl(r.tanggal)); } }, { h: 'Jam', k: 'jam' }, { h: 'Nama', k: 'nama' }, { h: 'Paket', k: 'paket' }, { h: 'Vaksin (batch)', k: 'vaksin' }]
+    : [{ h: 'No', k: 'no' }, { h: 'Tanggal', f: function (r) { return esc(CH.fmtTgl(r.tanggal)); } }, { h: 'Jam', k: 'jam' }, { h: 'Nama Pasien', k: 'nama' }, { h: 'No RM', k: 'rm' }, { h: 'Sasa/Lama', f: function (r) { return r.sasa_lama === 'Sasa' ? CH.badge('Sasa', 'b-gold') : esc(r.sasa_lama); } }, { h: 'Jenis Pasien', k: 'penjamin' }, { h: 'Dokter', k: 'dokter' },
+      { h: 'Status', f: function (r) { return r.status === 'Batal' ? CH.badge('Batal', 'b-red') : (r.wa ? CH.badge('WA Booking', 'b-blue') : CH.badge('Terdaftar', 'b-green')); } }];
+}
+function pxTglPanjang(iso) { var B = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']; var p = String(iso).split('-'); return Number(p[2]) + ' ' + B[Number(p[1]) - 1] + ' ' + p[0]; }
+function pxRentang() { var a = CH.px.dari, z = CH.px.sampai; return a === z ? pxTglPanjang(a) : pxTglPanjang(a) + ' s.d. ' + pxTglPanjang(z); }
+function render_px() {
+  var c = CH.px, t = todayISO(); if (!c.dari) { c.dari = t; c.sampai = t; }
+  var vk = c.mod === 'vaksin', box = $('section-px');
+  box.innerHTML = '<div class="seg mb-3" id="pxMod"><button type="button" data-m="exclusive" class="' + (!vk ? 'on' : '') + '">Poli Exclusive</button><button type="button" data-m="vaksin" class="' + (vk ? 'on' : '') + '">Vaksin Internasional</button></div>' +
+    '<div class="tabs mb-3" id="pxTab"><button type="button" data-t="lap" class="' + (c.tab === 'lap' ? 'on' : '') + '">Laporan &amp; Grafik</button><button type="button" data-t="data" class="' + (c.tab === 'data' ? 'on' : '') + '">Data Pendaftaran</button></div>' +
+    '<div id="pxHead"></div><div class="card mb-3" id="pxFil"></div><div id="pxBody">' + CH.skel() + '</div>';
+  [].forEach.call($('pxMod').querySelectorAll('button'), function (b) { b.onclick = function () { c.mod = b.getAttribute('data-m'); c.rows = null; render_px(); }; });
+  [].forEach.call($('pxTab').querySelectorAll('button'), function (b) { b.onclick = function () { c.tab = b.getAttribute('data-t'); render_px(); }; });
+  var data = c.tab === 'data';
+  $('pxHead').innerHTML = '<div class="row-flex between mb-2" style="flex-wrap:wrap;gap:8px"><div><h5 style="font-family:Georgia,\'Times New Roman\',serif;font-size:22px">' + (data ? 'Data Pendaftaran' + (vk ? ' Vaksin' : '') : 'Laporan &amp; Grafik' + (vk ? ' Vaksin' : '')) + '</h5><div class="small muted" id="pxSub">Hanya tampil. ' + esc(pxRentang()) + '</div></div>' +
+    '<div class="row-flex" style="gap:8px"><button class="btn" id="pxXls">' + ic('download', 14) + ' Excel</button><button class="btn" id="pxPdf">' + ic('file', 14) + ' PDF</button></div></div>';
+  var f = '<div class="grid cols-2"><div class="field"><label>Dari tanggal</label><input class="input" type="date" id="pxDari" value="' + c.dari + '"></div><div class="field"><label>Sampai tanggal</label><input class="input" type="date" id="pxSampai" value="' + c.sampai + '"></div>';
+  if (data) f += vk ? '<div class="field" style="grid-column:span 2"><label>Cari</label><input class="input" id="pxCari" placeholder="Nama atau nomor pendaftaran"></div>'
+    : '<div class="field"><label>Dokter</label><select class="input" id="pxDok"></select></div><div class="field"><label>Penjamin</label><select class="input" id="pxPen"></select></div><div class="field"><label>Sasa / Lama</label><select class="input" id="pxSl">' + CH.opt([['Sasa', 'Sasa'], ['Lama', 'Lama']], '', 'Semua') + '</select></div><div class="field"><label>Status</label><select class="input" id="pxSt">' + CH.opt([['Terdaftar', 'Terdaftar'], ['Batal', 'Batal']], '', 'Semua') + '</select></div><div class="field"><label>Cari</label><input class="input" id="pxCari" placeholder="Nama / RM"></div>';
+  f += '</div><div class="row-flex mt-2" style="gap:8px"><button type="button" class="btn sm" id="pxHari">Hari ini</button><button type="button" class="btn sm" id="pxBulan">Bulan ini</button></div>' + (vk ? '' : '<label class="check mt-2"><input type="checkbox" id="pxSamar"' + (c.samar ? ' checked' : '') + '> Samarkan nama &amp; No. RM (untuk tampilan di depan orang lain)</label>');
+  $('pxFil').innerHTML = f;
+  var muat = function () {
+    c.dari = $('pxDari').value; c.sampai = $('pxSampai').value; c.samar = $('pxSamar') ? $('pxSamar').checked : false;
+    $('pxSub').textContent = 'Hanya tampil. ' + pxRentang(); $('pxBody').innerHTML = CH.skel();
+    call('chPxData', [c.mod, c.dari, c.sampai, c.samar], function (d) { c.rows = d.rows; c.waktu = d.waktu; pxIsi(); }, function (m) { $('pxBody').innerHTML = '<div class="alert err">' + esc(m) + '</div>'; });
+  };
+  $('pxHari').onclick = function () { $('pxDari').value = t; $('pxSampai').value = t; muat(); };
+  $('pxBulan').onclick = function () { $('pxDari').value = t.substring(0, 8) + '01'; $('pxSampai').value = t; muat(); };
+  ['pxDari', 'pxSampai', 'pxSamar'].forEach(function (id) { if ($(id)) $(id).onchange = muat; });
+  ['pxDok', 'pxPen', 'pxSl', 'pxSt'].forEach(function (id) { if ($(id)) $(id).onchange = pxIsi; });
+  if ($('pxCari')) $('pxCari').oninput = pxIsi;
+  $('pxXls').onclick = function () { pxEkspor('xlsx'); }; $('pxPdf').onclick = function () { pxEkspor('pdf'); };
+  muat();
+}
+function pxIsi() {
+  var c = CH.px, rows = c.rows || [], el = $('pxBody'); if (!el) return;
+  if (c.tab === 'data' && c.mod !== 'vaksin') {   // isi pilihan dokter & penjamin dari data, pertahankan pilihan
+    [['pxDok', 'dokter', 'Semua dokter'], ['pxPen', 'penjamin', 'Semua']].forEach(function (x) { var s = $(x[0]), cur = s.value, m = {}; rows.forEach(function (r) { if (r[x[1]]) m[r[x[1]]] = 1; }); s.innerHTML = CH.opt(Object.keys(m).sort().map(function (k) { return [k, k]; }), cur, x[2]); });
+  }
+  var vis = c.tab === 'data' ? pxFiltered() : rows, h = pxHitung(vis);
+  if (c.tab === 'lap') {
+    var perHari = {}; vis.forEach(function (r) { perHari[r.tanggal] = (perHari[r.tanggal] || 0) + 1; });
+    var hari = Object.keys(perHari).sort().map(function (k) { return { l: k.substring(8) + '/' + k.substring(5, 7), v: perHari[k] }; });
+    var kpi = c.mod === 'vaksin' ? CH.kpi('Total pasien', h.total, '') : CH.kpi('Total', h.total, '') + CH.kpi('Pasien baru (Sasa)', h.baru, '') + CH.kpi('Pasien lama', h.lama, '') + CH.kpi('Dibatalkan', h.batal, '', h.batal ? 'warn' : '');
+    el.innerHTML = '<div class="grid cols-4 mb-3" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">' + kpi + '</div>' +
+      '<div class="card mb-3"><h6 class="mb-2">Pasien per hari</h6>' + CH.bars(hari) + '</div>' +
+      (c.mod === 'vaksin' ? '<div class="card mb-3"><h6 class="mb-2">Per paket</h6>' + pxHbars(pxGroup(vis, 'paket')) + '</div><div class="card"><h6 class="mb-2">Per vaksin</h6>' + pxHbars(pxGroup(vis, 'vaksin')) + '</div>'
+        : '<div class="card mb-3"><h6 class="mb-2">Per dokter</h6>' + pxHbars(pxGroup(vis, 'dokter')) + '</div><div class="card mb-3"><h6 class="mb-2">Per penjamin (jenis pasien)</h6>' + pxHbars(pxGroup(vis, 'penjamin')) + '</div><div class="card"><h6 class="mb-2">Sasa / Lama</h6>' + pxHbars([{ l: 'Sasa (baru)', v: h.baru }, { l: 'Lama', v: h.lama }]) + '</div>');
+    return;
+  }
+  var chips = c.mod === 'vaksin' ? '' : '<div class="row-flex mb-2" style="gap:8px;flex-wrap:wrap">' + CH.badge('Terdaftar ' + h.terdaftar, 'b-green') + CH.badge('WA Booking ' + h.wa, 'b-blue') + CH.badge('Batal ' + h.batal, 'b-red') + '</div>';
+  el.innerHTML = chips + '<div class="small muted mb-2">' + vis.length + ' data' + (c.samar ? ' • nama &amp; RM disamarkan' : '') + '</div>' + CH.table(pxCols(), vis.slice(0, 1000), { empty: 'Belum ada data pada rentang ini.' }) + (vis.length > 1000 ? '<div class="tiny muted mt-1">Menampilkan 1000 baris pertama; Excel/PDF memuat semuanya.</div>' : '');
+}
+function pxEkspor(fmt) {
+  var c = CH.px, vk = c.mod === 'vaksin', rows = c.tab === 'data' ? pxFiltered() : (c.rows || []);
+  if (!rows.length) { toast('Tidak ada data', 'Rentang/filter ini kosong.', 'warn'); return; }
+  var h = pxHitung(rows), judul = c.tab === 'lap' ? 'Laporan & Grafik' + (vk ? ' Vaksin Internasional' : ' Pendaftaran') : 'Data Pendaftaran' + (vk ? ' Vaksin Internasional' : ''), sub = pxRentang() + ' · ' + rows.length + (vk ? ' pasien' : ' data');
+  var head = vk ? ['No', 'Tanggal', 'Jam', 'Nama', 'Paket', 'Vaksin (batch)'] : ['No', 'Tanggal', 'Jam', 'Nama Pasien', 'No RM', 'Sasa/Lama', 'Jenis Pasien', 'Dokter', 'Status'];
+  var cell = function (r) { return vk ? [r.no, CH.fmtTgl(r.tanggal), r.jam, r.nama, r.paket, r.vaksin] : [r.no, CH.fmtTgl(r.tanggal), r.jam, r.nama, r.rm, r.sasa_lama, r.penjamin, r.dokter, r.status === 'Batal' ? 'Batal' : (r.wa ? 'WA Booking' : 'Terdaftar')]; };
+  call('chCatatUnduh', [(vk ? 'vaksin' : 'poli exclusive') + ' ' + fmt, rows.length], function () { });
+  var nm = (vk ? 'Data_Vaksin_' : 'Pendaftaran_') + c.dari + (c.dari === c.sampai ? '' : '_sd_' + c.sampai);
+  if (fmt === 'xlsx') {
+    var sheets = [{ name: 'Data Pendaftaran', head: head, rows: rows.map(cell) }];
+    if (c.tab === 'lap') sheets = [{ name: 'Ringkasan', head: ['Keterangan', 'Jumlah'], rows: vk ? [['Total pasien', h.total]].concat(pxGroup(rows, 'paket').map(function (x) { return ['Paket: ' + x.l, x.v]; })) : [['Total', h.total], ['Pasien baru (Sasa)', h.baru], ['Pasien lama', h.lama], ['Dibatalkan', h.batal], ['WA Booking', h.wa]].concat(pxGroup(rows, 'dokter').map(function (x) { return ['Dokter: ' + x.l, x.v]; }), pxGroup(rows, 'penjamin').map(function (x) { return ['Penjamin: ' + x.l, x.v]; })) }].concat(sheets);
+    CH.xlsx(nm + '.xlsx', sheets); return;
+  }
+  var w = window.open('', '_blank'); if (!w) { toast('Pop-up diblokir', 'Izinkan pop-up untuk membuat PDF.', 'warn'); return; }
+  var oleh = (S.user && (S.user.nama || S.user.name || S.user.username)) || 'Administrator', tgl = pxTglPanjang(todayISO());
+  var kpi = vk ? '' : '<div class="kp">' + [['Total', h.total], ['Pasien baru (Sasa)', h.baru], ['Pasien lama', h.lama], ['Dibatalkan', h.batal]].map(function (x) { return '<div><small>' + x[0].toUpperCase() + '</small><b>' + x[1] + '</b></div>'; }).join('') + '</div>';
+  var body = '<table><thead><tr>' + head.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + cell(r).map(function (x) { return '<td>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+  if (c.tab === 'lap') body = '<div class="two"><div><h4>' + (vk ? 'Per paket' : 'Per dokter') + '</h4>' + pxGroup(rows, vk ? 'paket' : 'dokter').map(function (x) { return '<p><span>' + esc(x.l) + '</span><b>' + x.v + '</b></p>'; }).join('') + '</div><div><h4>' + (vk ? 'Per vaksin' : 'Per penjamin') + '</h4>' + pxGroup(rows, vk ? 'vaksin' : 'penjamin').map(function (x) { return '<p><span>' + esc(x.l) + '</span><b>' + x.v + '</b></p>'; }).join('') + '</div></div>';
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(nm) + '</title><style>@page{size:A4 landscape;margin:0 0 14mm;@bottom-left{content:"' + esc(pxNama()) + ' · dicetak ' + tgl + ' oleh ' + esc(oleh) + '";font:8px Arial;color:#8794a8;margin-left:12mm}@bottom-right{content:"Halaman " counter(page) " / " counter(pages);font:8px Arial;color:#8794a8;margin-right:12mm}}' +
+    '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:11px Arial,sans-serif;color:#0b1b2e}.hd{background:#0b1b2e;color:#fff;padding:22px 12mm 16px;border-bottom:3px solid #c9a24a;display:flex;justify-content:space-between}.hd h1{margin:0 0 6px;font-size:20px}.hd small{font-size:9px}.hd em{color:#e0b85a;font-size:9px;font-style:normal;font-weight:700;letter-spacing:.5px}.ct{padding:18px 12mm}h2{margin:0 0 4px;font-size:17px}.sb{color:#5d6b82;margin-bottom:14px}.kp{display:flex;gap:12px;margin-bottom:14px}.kp div{flex:1;border:1px solid #e3e8ef;border-left:3px solid #c9a24a;padding:8px 10px}.kp small{display:block;font-size:8px;color:#5d6b82;letter-spacing:.4px}.kp b{font-size:20px}table{border-collapse:collapse;width:100%}th{background:#0b1b2e;color:#fff;text-align:left;padding:7px 8px;font-size:9px}td{padding:6px 8px;border-bottom:1px solid #e3e8ef;font-size:9.5px}tbody tr:nth-child(even) td{background:#f7f9fc}tr{page-break-inside:avoid}.two{display:flex;gap:24px}.two>div{flex:1}.two p{display:flex;justify-content:space-between;border-bottom:1px solid #e3e8ef;margin:0;padding:5px 0}h4{margin:0 0 6px}.nop{padding:0 12mm 12px}@media print{.nop{display:none}}</style></head><body>' +
+    '<div class="hd"><div><h1>' + esc(pxNama()) + '</h1><small>' + esc(PX_ALAMAT) + '</small></div><em>LAPORAN</em></div><div class="ct"><h2>' + esc(judul) + ' — ' + esc(pxRentang()) + '</h2><div class="sb">' + esc(sub) + '</div>' + kpi + body + '</div><div class="nop"><button onclick="window.print()">Cetak / Simpan PDF</button></div></body></html>');
+  w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) { /* abaikan */ } }, 500);
 }
 
 /* ---------- Indikator mutu ---------- */

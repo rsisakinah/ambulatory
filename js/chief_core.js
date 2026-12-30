@@ -149,7 +149,7 @@ initApp = function () {
 };
 CH.stafBoot = function () {
   call('stafInit', [], function (d) {
-    S.config = { appName: d.appName }; S.petugas = d.petugas; S.poli = d.poli; S.ruangan = d.ruangan; S.jadwalHariIni = d.jadwalHariIni; S.pengumuman = d.pengumuman;
+    S.config = { appName: d.appName }; S.petugas = d.petugas; S.poli = d.poli; S.ruangan = d.ruangan; S.jadwalHariIni = d.jadwalHariIni; S.dokterPoli = d.dokterPoli || {}; S.pengumuman = d.pengumuman;
     S.templates = d.templates || {}; S.toleransi = d.toleransi; S.tanggal = d.tanggal; S.dash = { total: 0, usg: 0, panoramic: 0, rehab: 0, cuti: 0, jadwal: 0, today: 0, recent: [] };
     call('getDoctors', [], function (docs) {
       S.doctors = docs || d.dokter;
@@ -233,6 +233,8 @@ CH.addDays = function (iso, n) { var d = new Date(iso + 'T12:00:00'); d.setDate(
 CH.monday = function (iso) { var d = new Date(iso + 'T12:00:00'), w = d.getDay(); return CH.addDays(iso, w === 0 ? -6 : 1 - w); };
 CH.today = function () { return S.tanggal && S.mode === 'staf' ? S.tanggal : todayISO(); };
 CH.opt = function (list, sel, empty) { return (empty ? '<option value="">' + esc(empty) + '</option>' : '') + list.map(function (x) { var v = x[0], l = x[1]; return '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join(''); };
+/** Dokter sesuai poli (dari jadwal dokter yang diimpor) → [[nama, nama]] */
+CH.dokterDiPoli = function (idPoli) { return ((S.dokterPoli || {})[idPoli] || []).map(function (d) { return [d.nama, d.nama]; }); };
 CH.petugasOpt = function (sel, empty) { return CH.opt((S.petugas || []).map(function (p) { return [p.id, p.nama]; }), sel, empty); };
 CH.badge = function (t, c) { return '<span class="badge ' + (c || 'b-blue') + '">' + esc(t) + '</span>'; };
 CH.empty = function (t) { return '<div class="empty small muted" style="padding:18px;text-align:center">' + esc(t) + '</div>'; };
