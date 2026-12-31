@@ -90,7 +90,7 @@ function jwdLoad() {
           var names = j.id_petugas.split(',').filter(String).map(function (id) { return pt[id] ? (pt[id].panggilan || pt[id].nama) : '?'; });
           var dobel = w.peringatan.some(function (x) { return x.jadwal.indexOf(j.id) >= 0; });
           return '<div class="card mb-2" style="padding:8px;cursor:pointer;' + (dobel ? 'border-color:var(--danger)' : '') + '" data-jw="' + esc(j.id) + '"><div class="small"><b>' + esc(pm[j.id_poli] ? pm[j.id_poli].nama : '?') + '</b> • ' + esc(j.jam_mulai || '') + (j.jam_selesai ? '–' + esc(j.jam_selesai) : '') + '</div>' +
-            '<div class="small">' + esc(j.nama_dokter || '—') + '</div><div class="tiny ' + (names.length ? '' : 'muted') + '" style="' + (names.length ? '' : 'color:var(--danger)') + '">' + (names.length ? esc(names.join(', ')) : 'belum ada petugas') + '</div>' + (dobel ? '<div class="tiny" style="color:var(--danger)">Petugas rangkap pada jam sama</div>' : '') + '</div>';
+            '<div class="small"' + (j.cuti ? ' style="text-decoration:line-through;color:var(--danger)"' : '') + '>' + esc(j.nama_dokter || '—') + '</div>' + (j.cuti ? '<div class="tiny" style="color:var(--danger);font-weight:600">CUTI s.d. ' + esc(CH.fmtTgl(j.cuti.sampai)) + (j.cuti.pengganti ? ' • pengganti: ' + esc(j.cuti.pengganti) : '') + '</div>' : '') + '<div class="tiny ' + (names.length ? '' : 'muted') + '" style="' + (names.length ? '' : 'color:var(--danger)') + '">' + (names.length ? esc(names.join(', ')) : 'belum ada petugas') + '</div>' + (dobel ? '<div class="tiny" style="color:var(--danger)">Petugas rangkap pada jam sama</div>' : '') + '</div>';
         }).join('') : '<div class="tiny muted">Tidak ada sesi.</div>') + (lib.length ? '<div class="tiny mt-1">' + lib.map(function (d) { return CH.badge('Libur: ' + d.nama_dokter, 'b-gold'); }).join(' ') + '</div>' : '') +
         '<button class="btn sm mt-1" type="button" data-addday="' + t + '">' + ic('plus', 12) + '</button></div>';
     }
@@ -122,45 +122,13 @@ function jwdEdit(j, tgl) {
   if (j) $('jwDel').onclick = function () { confirmBox('Hapus sesi ini?', function () { CH.write('chRemove', ['Jadwal', j.id], function () { $('chFormModal').classList.remove('open'); render_jwd(); }); }); };
 }
 
-/* ---------- Kehadiran & ketepatan dokter ---------- */
-CH.hd = null;
+/* ---------- Ketepatan jam praktik dokter (kehadiran petugas memakai absensi rumah sakit, tidak dicatat di sini) ---------- */
 function render_hadir() {
   CH.ref(function () {
-    CH.hd = CH.hd || todayISO();
     var box = $('section-hadir');
-    box.innerHTML = CH.pageHead('Kehadiran & Ketepatan', 'Catat kehadiran petugas tiap sesi. Ketepatan dokter dihitung dari laporan harian (toleransi ' + (S.toleransi || 30) + ' menit).') +
-      '<div class="card mb-3"><div class="row-flex mb-2" style="gap:10px;flex-wrap:wrap"><div class="field"><label>Tanggal</label><input class="input" type="date" id="hdTgl" value="' + CH.hd + '"></div></div><div id="hdList">' + CH.skel() + '</div></div>' +
-      (isAdmin() ? '<div class="card"><div class="row-flex between mb-2"><h6>Ketepatan jam praktik dokter</h6><div class="row-flex" style="gap:8px"><input class="input" type="date" id="ktDari"><input class="input" type="date" id="ktSampai"><button class="btn sm" id="ktGo">Tampilkan</button></div></div><div id="ktBody"></div></div>' : '');
-    $('hdTgl').onchange = function () { CH.hd = this.value; hdLoad(); }; hdLoad();
-    if (isAdmin()) { var t = todayISO(); $('ktDari').value = t.substring(0, 8) + '01'; $('ktSampai').value = t; $('ktGo').onclick = ktLoad; ktLoad(); }
-  });
-}
-function hdLoad() {
-  CH.read('chJadwalMinggu', [CH.monday(CH.hd)], function (w) {
-    var el = $('hdList'); if (!el) return;
-    var pm = {}; (S.poli || []).forEach(function (p) { pm[p.id] = p; }); var pt = {}; (S.petugas || []).forEach(function (p) { pt[p.id] = p; });
-    var ss = w.jadwal.filter(function (j) { return j.tanggal === CH.hd && j.id_petugas; }), kh = {};
-    w.kehadiran.forEach(function (k) { kh[k.id_jadwal + '|' + k.id_petugas] = k; });
-    if (!ss.length) { el.innerHTML = CH.empty('Belum ada sesi yang berpetugas pada tanggal ini.'); return; }
-    var rows = []; ss.forEach(function (j) { j.id_petugas.split(',').filter(String).forEach(function (id) { rows.push({ j: j, id: id, k: kh[j.id + '|' + id] }); }); });
-    el.innerHTML = CH.table([{ h: 'Sesi', f: function (r) { return esc((pm[r.j.id_poli] ? pm[r.j.id_poli].nama : '?') + ' • ' + r.j.jam_mulai + ' • ' + (r.j.nama_dokter || '')); } },
-      { h: 'Petugas', f: function (r) { return esc(pt[r.id] ? pt[r.id].nama : '?'); } },
-      { h: 'Status', f: function (r) { return r.k ? CH.badge(r.k.status, r.k.status === 'hadir' ? 'b-green' : 'b-gold') + (r.k.pelanggaran ? '<div class="tiny" style="color:var(--danger)">' + esc(r.k.pelanggaran) + '</div>' : '') : '<span class="muted">belum dicatat</span>'; } },
-      { h: 'Datang–Pulang', f: function (r) { return r.k ? esc((r.k.jam_datang || '–') + ' – ' + (r.k.jam_pulang || '–')) : ''; } },
-      { h: '', f: function (r, i) { return '<button class="btn sm" data-hd="' + i + '">Catat</button>'; } }], rows);
-    [].forEach.call(el.querySelectorAll('[data-hd]'), function (b) { b.onclick = function () { hdEdit(rows[Number(b.getAttribute('data-hd'))], pt); }; });
-  }, { ttl: 8000 });
-}
-function hdEdit(r, pt) {
-  var k = r.k || { status: 'hadir' };
-  CH.form('Kehadiran ' + (pt[r.id] ? pt[r.id].nama : ''), [
-    { k: 'status', label: 'Status', type: 'select', opts: [['hadir', 'Hadir'], ['izin', 'Izin'], ['sakit', 'Sakit'], ['cuti', 'Cuti'], ['digantikan', 'Digantikan']], req: true },
-    { k: 'id_pengganti', label: 'Digantikan oleh', type: 'select', opts: (S.petugas || []).map(function (p) { return [p.id, p.nama]; }), empty: '—' },
-    { k: 'jam_datang', label: 'Jam datang', type: 'time' }, { k: 'jam_pulang', label: 'Jam pulang', type: 'time' },
-    { k: 'pelanggaran', label: 'Pelanggaran disiplin (kosongkan bila tidak ada)', hint: 'Setiap pelanggaran mengurangi 1 poin skor disiplin IKI.', w: 2 }
-  ], k, function (o, done, btn) {
-    o.id_jadwal = r.j.id; o.id_petugas = r.id;
-    CH.write('chCatatHadir', [o], function () { done(); hdLoad(); }, function (m) { done(m); }, btn);
+    box.innerHTML = CH.pageHead('Ketepatan Dokter', 'Ketepatan jam praktik dokter dihitung dari laporan harian (toleransi ' + (S.toleransi || 30) + ' menit).') +
+      '<div class="card"><div class="row-flex between mb-2"><h6>Ketepatan jam praktik dokter</h6><div class="row-flex" style="gap:8px"><input class="input" type="date" id="ktDari"><input class="input" type="date" id="ktSampai"><button class="btn sm" id="ktGo">Tampilkan</button></div></div><div id="ktBody"></div></div>';
+    var t = todayISO(); $('ktDari').value = t.substring(0, 8) + '01'; $('ktSampai').value = t; $('ktGo').onclick = ktLoad; ktLoad();
   });
 }
 function ktLoad() {
@@ -381,7 +349,7 @@ CH.jdl = CH.jdl || { tgl: '', lantai: '', data: null };
 var JDL_WARNA = { G: '#ffffff', '1': '#dbe5f1', '2': '#e6b8b7', '3': '#ffff00', '4': '#92d050' };
 function jdlHari(iso) { var h = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', "JUM'AT", 'SABTU']; return h[new Date(iso + 'T12:00:00').getDay()]; }
 function jdlCanvas(data, filter) {
-  var W = 860, RH = 26, scale = 2, cols = [60, 120, 250, 100, 70, 260];   // lantai, poli, dokter, politer, jam, petugas
+  var W = 860, RH = 26, scale = 2, cols = [60, 120, 250, 100, 70, 260];   // lantai, poli, dokter, ruang, jam, asisten
   var blok = (data.lantai || []).filter(function (b) { return !filter || b.lantai === filter; });
   var tot = 0; blok.forEach(function (b) { tot += b.rows.length + 1; });
   var H = 44 + RH + tot * RH + 34, cv = document.createElement('canvas'); cv.width = W * scale; cv.height = H * scale;
@@ -401,7 +369,7 @@ function jdlCanvas(data, filter) {
   var y = 0;
   g.fillStyle = '#0b1b2e'; g.fillRect(0, 0, W, 40); g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.textAlign = 'left'; g.fillText('JADWAL DOKTER — ' + jdlHari(data.tanggal) + ', ' + CH.fmtTgl(data.tanggal).toUpperCase(), 14, 20);
   g.fillStyle = '#c9a24a'; g.fillRect(0, 40, W, 3); y = 44;
-  ['', 'POLI', 'DOKTER', 'POLITER'].forEach(function (t, i) { cell(i, y, t, { bold: true }); }); cell(4, y, jdlHari(data.tanggal), { bold: true, bg: '#ffff00', span: 2 }); y += RH;
+  ['LANTAI', 'POLI', 'DOKTER', 'RUANG'].forEach(function (t, i) { cell(i, y, t, { bold: true, size: 11 }); }); cell(4, y, 'JAM', { bold: true, bg: '#ffff00' }); cell(5, y, 'ASISTEN', { bold: true, bg: '#ffff00' }); y += RH;
   blok.forEach(function (b) {
     var y0 = y, warna = JDL_WARNA[b.lantai] || '#d9d9d9';
     b.rows.forEach(function (r) {

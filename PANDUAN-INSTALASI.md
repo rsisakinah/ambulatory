@@ -34,6 +34,12 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## Penyesuaian jadwal per lantai & kehadiran (v2.7.0)
+- **Kehadiran petugas dihapus** dari aplikasi (memakai absensi rumah sakit). Menu menjadi **Ketepatan Dokter** (khusus Kepala Poli) yang hanya menampilkan ketepatan jam praktik dokter dari laporan harian. Catatan: pelanggaran disiplin petugas tidak bisa dicatat lagi, jadi skor disiplin di IKI tetap penuh kecuali Anda isi manual.
+- **Gambar Jadwal per Lantai:** kolom pertama berjudul **LANTAI**, "POLITER" menjadi **RUANG**, dan kolom kuning kini **JAM** dan **ASISTEN** (hari dan tanggal sudah ada di judul gambar).
+- **Nama asisten diambil dari Jadwal Mingguan** (sesi dengan dokter, poli, dan jam yang sama; nama panggilan dipakai bila ada). Bila tidak ada sesi yang cocok di jadwal mingguan, dipakai isian Petugas di Jam Praktik. Jadi isi petugas di **Jadwal Mingguan**; tombol "Isi dari jadwal dokter" membuat sesinya.
+- **Jadwal Mingguan:** nama dokter yang cuti dicoret merah disertai keterangan "CUTI s.d. … • pengganti: …".
+
 ## Perbaikan "Batas waktu penguncian habis" (v2.6.3)
 Pesan itu muncul bila satu proses (mis. impor atau hapus massal) menahan kunci data lebih dari 20 detik sehingga permintaan lain gagal. Penyebabnya: ubah/hapus massal dulu dilakukan baris demi baris. Kini impor yang memperbarui baris, **Gabungkan poli kembar**, dan **Hapus baris ganda** menulis ke sheet satu kali saja (jauh lebih cepat). Bila pesan masih muncul: tunggu semenit tanpa menekan tombol berulang, lalu ulangi satu kali; jangan buka beberapa tab impor sekaligus.
 
