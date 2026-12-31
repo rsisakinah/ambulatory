@@ -34,6 +34,12 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## Kecepatan & ketahanan (v2.7.1, tahap A audit)
+- **Kunci sibuk tidak lagi membuat pengguna menunggu 20 detik lalu gagal.** Server menolak cepat (±8 detik) dengan pesan "Server sedang sibuk. Mencoba ulang otomatis…", dan aplikasi mengulang sendiri sampai 2 kali. Aman karena pada saat itu belum ada data yang tertulis.
+- **Simpan satu data lebih hemat:** pembacaan sheet saat simpan turun dari 4 menjadi 2 (header sheet tidak dibaca ulang).
+- **Pengukur kecepatan:** setiap jawaban server membawa waktu kerjanya (`ms`) dan versi (`v`). Di browser buka konsol (F12) lalu ketik `Perf.table()` untuk melihat tiap panggilan: *total* (lama di layar), *server* (kerja server), *jaringan* (selisih: cold start, redirect, koneksi). Panggilan server di atas 5 detik dicatat di Eksekusi Apps Script sebagai "LAMBAT".
+- Setelah memasang, kirim hasil `Perf.table()` ke saya bila ingin menentukan tahap B/C berdasarkan angka asli.
+
 ## Penyesuaian jadwal per lantai & kehadiran (v2.7.0)
 - **Kehadiran petugas dihapus** dari aplikasi (memakai absensi rumah sakit). Menu menjadi **Ketepatan Dokter** (khusus Kepala Poli) yang hanya menampilkan ketepatan jam praktik dokter dari laporan harian. Catatan: pelanggaran disiplin petugas tidak bisa dicatat lagi, jadi skor disiplin di IKI tetap penuh kecuali Anda isi manual.
 - **Gambar Jadwal per Lantai:** kolom pertama berjudul **LANTAI**, "POLITER" menjadi **RUANG**, dan kolom kuning kini **JAM** dan **ASISTEN** (hari dan tanggal sudah ada di judul gambar).
