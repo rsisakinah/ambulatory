@@ -34,6 +34,9 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## Perbaikan "Batas waktu penguncian habis" (v2.6.3)
+Pesan itu muncul bila satu proses (mis. impor atau hapus massal) menahan kunci data lebih dari 20 detik sehingga permintaan lain gagal. Penyebabnya: ubah/hapus massal dulu dilakukan baris demi baris. Kini impor yang memperbarui baris, **Gabungkan poli kembar**, dan **Hapus baris ganda** menulis ke sheet satu kali saja (jauh lebih cepat). Bila pesan masih muncul: tunggu semenit tanpa menekan tombol berulang, lalu ulangi satu kali; jangan buka beberapa tab impor sekaligus.
+
 ## Impor jam praktik dua kali tidak lagi menggandakan (v2.6.2)
 - Impor jam praktik kini mencocokkan baris yang sudah ada (dokter + poli + hari + jam mulai; untuk baris layanan ditambah lantai). Baris yang cocok **diperbarui** (lantai, ruang, petugas, jam selesai terisi dari berkas), bukan ditambah. Tanggal berlaku lama dipertahankan kecuali berkas punya kolom `berlaku_mulai`. Pratinjau menandainya "Sudah ada → diperbarui". Jadi impor ulang dengan berkas yang sudah dilengkapi aman dilakukan.
 - Data ganda hasil impor sebelumnya: di **Data Master → Jam praktik dokter** muncul kotak kuning "baris jam praktik ganda" dengan tombol **Hapus baris ganda**. Yang dipertahankan baris dengan tanggal berlaku terbaru dan paling lengkap; lantai/ruang/petugas yang kosong diisi dari baris ganda, dan tanda libur dipindahkan. Tidak bisa dibatalkan, dicatat di Log.
