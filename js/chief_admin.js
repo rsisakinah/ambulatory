@@ -271,8 +271,18 @@ function mJd() {
   CH.crudTable('JadwalDokter', [{ h: 'Dokter / layanan', f: function (r) { return esc(r.nama_dokter) + (r.layanan === 'ya' ? ' ' + CH.badge('layanan', 'b-blue') : ''); } }, { h: 'Lantai', k: 'lantai' }, { h: 'Poli', f: function (r) { return esc(pm[r.id_poli] || ''); } }, { h: 'Petugas', k: 'petugas' }, { h: 'Hari', k: 'hari' }, { h: 'Jam', f: function (r) { return esc(r.jam_mulai + (r.jam_selesai ? '–' + r.jam_selesai : '')); } }, { h: 'Berlaku mulai', f: function (r) { return esc(CH.fmtTgl(r.berlaku_mulai)); } }],
     function () { return [{ k: 'nama_dokter', label: 'Dokter', type: 'select', opts: docs, empty: '— pilih (kosongkan bila layanan) —' }, { k: 'nama_layanan', label: 'Layanan tanpa dokter (mis. MCU PAGI, TENSI SORE, ECG)', type: 'text', hint: 'Isi ini bila barisnya bukan dokter.' }, { k: 'id_poli', label: 'Poli', type: 'select', opts: (S.poli || []).map(function (p) { return [p.id, p.nama]; }), empty: '— pilih —' }, { k: 'lantai', label: 'Lantai (G, 2, 3, 4)', type: 'text' }, { k: 'ruang', label: 'Politer / ruang', type: 'text', hint: 'mis. POLITER 2' }, { k: 'petugas', label: 'Petugas', type: 'text', hint: 'mis. p.andy, fatma winarni' }, { k: 'hari', label: 'Hari', type: 'select', opts: ['Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu'].map(function (h) { return [h, h]; }), req: true }, { k: 'jam_mulai', label: 'Jam mulai', type: 'time', req: true }, { k: 'jam_selesai', label: 'Jam selesai', type: 'time' }, { k: 'berlaku_mulai', label: 'Berlaku mulai', type: 'date', def: todayISO(), req: true, hint: 'Saat jam berubah, tambah baris baru dengan tanggal berlaku baru — riwayat lama tetap tersimpan.' }]; },
     { title: 'jam praktik', canDelete: true, hint: 'Versi dengan tanggal berlaku terbaru yang dipakai.', sort: function (a, b) { return a.nama_dokter.localeCompare(b.nama_dokter) || a.hari.localeCompare(b.hari); } });
-  // sambungkan id_dokter dari nama saat menyimpan
-  var _w = CH.write; CH._jdPatched = true;
+  CH.read('chJadwalKembar', [], function (d) {
+    if (!d || !d.jumlah || !$('mBody')) return;
+    var box = document.createElement('div'); box.className = 'alert warn mb-3'; box.id = 'jdKembar';
+    box.innerHTML = '<b>' + d.jumlah + ' baris jam praktik ganda</b> (dokter, poli, hari, dan jam sama; biasanya karena impor dua kali). Yang dipertahankan: tanggal berlaku terbaru dan isian paling lengkap; lantai, ruang, dan petugas yang kosong diisi dari baris ganda.<div class="tiny muted" style="margin:4px 0 8px">Contoh: ' + d.grup.slice(0, 3).map(function (x) { return esc(x.nama) + ' (' + esc(x.hari) + ' ' + esc(x.jam || '') + ')'; }).join(', ') + (d.grup.length > 3 ? ', …' : '') + '</div><button class="btn primary sm" id="jdBersih">Hapus baris ganda</button>';
+    $('mBody').insertBefore(box, $('mBody').firstChild);
+    $('jdBersih').onclick = function () {
+      var btn = this;
+      confirmBox('Hapus ' + d.jumlah + ' baris jam praktik ganda? Tidak bisa dibatalkan.', function () {
+        CH.write('chJadwalBersihkan', [], function (r) { toast('Selesai', r.dihapus + ' baris ganda dihapus.', 'success'); render_master(); }, function (m) { toast('Gagal', m || 'Gagal membersihkan.', 'error'); }, btn);
+      });
+    };
+  }, { fresh: true });
 }
 function mLibur() {
   CH.read('chList', ['JadwalDokter'], function (jd) {

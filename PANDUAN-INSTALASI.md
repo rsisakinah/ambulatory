@@ -34,6 +34,10 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## Impor jam praktik dua kali tidak lagi menggandakan (v2.6.2)
+- Impor jam praktik kini mencocokkan baris yang sudah ada (dokter + poli + hari + jam mulai; untuk baris layanan ditambah lantai). Baris yang cocok **diperbarui** (lantai, ruang, petugas, jam selesai terisi dari berkas), bukan ditambah. Tanggal berlaku lama dipertahankan kecuali berkas punya kolom `berlaku_mulai`. Pratinjau menandainya "Sudah ada → diperbarui". Jadi impor ulang dengan berkas yang sudah dilengkapi aman dilakukan.
+- Data ganda hasil impor sebelumnya: di **Data Master → Jam praktik dokter** muncul kotak kuning "baris jam praktik ganda" dengan tombol **Hapus baris ganda**. Yang dipertahankan baris dengan tanggal berlaku terbaru dan paling lengkap; lantai/ruang/petugas yang kosong diisi dari baris ganda, dan tanda libur dipindahkan. Tidak bisa dibatalkan, dicatat di Log.
+
 ## Poli tanpa lantai + gabung poli kembar (v2.6.1)
 - Pilihan **Poli / layanan** di laporan staf dan Laporan Harian tidak lagi menampilkan "(Lt …)". Lantai hanya ada di Jam Praktik dan gambar Jadwal per Lantai.
 - Bila ada poli yang namanya sama tetapi tersimpan dua kali (mis. satu per lantai), di **Data Master → Poli & layanan** muncul kotak kuning berisi daftarnya dan tombol **Gabungkan poli kembar**. Poli dengan laporan terbanyak dipertahankan; jadwal, laporan, dan komplain dari poli kembar dipindahkan ke sana. Lantai lama disalin ke baris Jam Praktik yang lantainya masih kosong, jadi Jadwal per Lantai tetap benar. Proses ini tidak bisa dibatalkan dan dicatat di Log.
