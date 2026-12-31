@@ -246,6 +246,19 @@ function mPoli() {
   CH.crudTable('Poli', [{ h: 'Nama', k: 'nama' }, { h: 'Lantai', k: 'politer' }, { h: 'Jenis', f: function (r) { return esc({ poli: 'Poli', tugas: 'Tugas non-poli', exclusive: 'Poli Exclusive' }[r.jenis] || r.jenis); } }, { h: 'Status', k: 'status' }],
     function () { return [{ k: 'nama', label: 'Nama poli / layanan', req: true }, { k: 'politer', label: 'Lantai / kode', type: 'select', opts: [['G', 'G (Ground)'], ['2', '2'], ['3', '3'], ['4', '4'], ['E', 'Exclusive']], empty: '—' }, { k: 'jenis', label: 'Jenis', type: 'select', opts: [['poli', 'Poli reguler'], ['tugas', 'Tugas non-poli'], ['exclusive', 'Poli Exclusive']], def: 'poli' }, { k: 'status', label: 'Status', type: 'select', opts: [['aktif', 'Aktif'], ['nonaktif', 'Nonaktif']], def: 'aktif' }]; },
     { title: 'poli', sort: function (a, b) { return a.nama.localeCompare(b.nama); } });
+  CH.read('chPoliKembar', [], function (d) {
+    var g = (d && d.grup) || []; if (!g.length || !$('mBody')) return;
+    var box = document.createElement('div'); box.className = 'alert warn mb-3'; box.id = 'poliKembar';
+    box.innerHTML = '<b>' + g.length + ' poli terdaftar ganda</b> (nama sama, biasanya karena beda lantai). Lantai cukup diatur di Jam Praktik, jadi poli ini sebaiknya digabung.<ul style="margin:6px 0 8px 18px">' + g.map(function (x) {
+      return '<li>' + esc(x.nama) + ': ' + x.items.map(function (i) { return 'Lt ' + esc(i.politer || '–') + ' (' + i.total + ' data' + (i.id === x.utama ? ', dipertahankan' : ', digabung') + ')'; }).join(' · ') + '</li>'; }).join('') + '</ul><button class="btn primary sm" id="poliGabung">Gabungkan poli kembar</button>';
+    $('mBody').insertBefore(box, $('mBody').firstChild);
+    $('poliGabung').onclick = function () {
+      var btn = this;
+      confirmBox('Gabungkan ' + g.length + ' poli kembar? Jadwal, laporan, dan komplain dipindah ke poli yang dipertahankan; lantai lama disimpan di Jam Praktik. Tidak bisa dibatalkan.', function () {
+        CH.write('chPoliGabung', [], function (r) { toast('Selesai', r.grup + ' poli digabung, ' + r.dipindah + ' data dipindah.', 'success'); S.poli = null; render_master(); }, function (m) { toast('Gagal', m || 'Gagal menggabungkan.', 'error'); }, btn);
+      });
+    };
+  }, { fresh: true });
 }
 function mRuangan() {
   CH.crudTable('Ruangan', [{ h: 'Urutan', k: 'urutan' }, { h: 'Nama ruangan', k: 'nama' }, { h: 'Status', k: 'status' }],

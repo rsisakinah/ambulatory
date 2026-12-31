@@ -133,7 +133,7 @@ function render_lapor() {
     $('section-lapor').innerHTML = CH.pageHead('Laporan Harian Poli', 'Isi setelah praktik dokter selesai. Satu laporan untuk satu sesi (poli + dokter + jam).') +
       '<form id="lapForm" class="card mb-3" onsubmit="return false"><div class="grid cols-2">' +
       '<div class="field"><label>Tanggal</label><input class="input" type="date" id="lpTgl" value="' + today + '" max="' + today + '"></div>' +
-      '<div class="field"><label>Poli / layanan</label><select class="input" id="lpPoli">' + CH.opt(poliList.map(function (p) { return [p.id, p.nama + (p.politer ? ' (Lt ' + p.politer + ')' : '')]; }), '', '— pilih —') + '</select></div>' +
+      '<div class="field"><label>Poli / layanan</label><select class="input" id="lpPoli">' + CH.opt(poliList.map(function (p) { return [p.id, p.nama]; }), '', '— pilih —') + '</select></div>' +
       '<div class="field"><label>Dokter</label><select class="input" id="lpDok"></select><div class="tiny muted mt-1" id="lpJam"></div></div>' +
       '<div class="field"><label>Asisten / perawat (boleh lebih dari satu)</label><div id="lpPt" class="row-flex" style="flex-wrap:wrap;gap:6px 14px">' +
       (S.petugas || []).map(function (p) { return '<label class="check"><input type="checkbox" value="' + esc(p.id) + '"' + (p.id === who ? ' checked' : '') + '> ' + esc(p.panggilan || p.nama) + '</label>'; }).join('') + '</div>' +
