@@ -34,6 +34,15 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## Jadwal Dokter per Lantai + tanda cuti (v2.6.0)
+Menu baru: **Jadwal & Kehadiran → Jadwal per Lantai** (Kepala Poli & PJ). Menghasilkan **gambar** jadwal satu hari, dibagi per lantai (G, 2, 3, 4) seperti jadwal Excel Kepala Poli, siap dikirim ke grup.
+- **Tombol "Bagikan ke grup"** membuka menu bagikan perangkat (HP) dan mengirim gambarnya; bila perangkat tidak mendukung, gambar PNG diunduh lalu dikirim manual ke grup WA. **"Unduh gambar"** selalu mengunduh PNG. Bisa pilih satu lantai saja.
+- **Data Master → Jam Praktik** kini punya kolom baru: **Lantai**, **Ruang (POLITER)**, **Petugas**, dan isian **Nama layanan** untuk baris non-dokter (MCU PAGI/SORE, TENSI, ECG, TREADMILL, CSSD, EEG, MRI, HOMECARE, EXCLUSIVE, dll). Baris layanan tidak muncul sebagai dokter di Laporan Harian.
+- **Impor jam praktik** (template diperbarui): `nama_dokter, poli, hari, jam_mulai, jam_selesai, lantai, ruang, petugas, jenis`. Isi `jenis` = `layanan` untuk baris non-dokter (poli boleh kosong bila lantai diisi). Kolom lama tetap diterima; kolom baru boleh kosong.
+- **Dokter cuti tetap tampil dan dicoret merah** dengan keterangan "CUTI s.d. … • pengganti: …". Cuti dibaca otomatis dari menu **Ijin Cuti** (surat yang belum ditarik). Pencocokan nama toleran terhadap gelar/titik/nama terpotong (mis. "DR.DIAN SARAS" cocok dengan "dr. Dian Saraswati, Sp.A"). Libur satu hari bisa juga ditandai manual lewat Data Master → Libur/Pengganti.
+- Lantai suatu baris diambil dari kolom Lantai; bila kosong memakai "politer" milik poli.
+- Setelah menempel `Chief.gs` baru: **Deploy → Manage deployments → Edit → New version**; kolom baru ditambahkan otomatis ke sheet JadwalDokter.
+
 ## Menu Poli Exclusive & Vaksin Internasional (v2.5.0)
 Menu **Poli Exclusive** (khusus Kepala Poli) dibuat ulang mengikuti tampilan aplikasi Poli Exclusive:
 - Dua modul: **Poli Exclusive** dan **Vaksin Internasional**; masing-masing punya tab **Laporan & Grafik** dan **Data Pendaftaran**.

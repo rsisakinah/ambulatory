@@ -255,8 +255,8 @@ function mRuangan() {
 function mJd() {
   var dn = {}; (S.doctors || []).forEach(function (d) { dn[d.NamaDokter] = 1; }); Object.keys(S.dokterPoli || {}).forEach(function (k) { S.dokterPoli[k].forEach(function (d) { dn[d.nama] = 1; }); });
   var docs = Object.keys(dn).sort().map(function (n) { return [n, n]; }), pm = {}; (S.poli || []).forEach(function (p) { pm[p.id] = p.nama; });
-  CH.crudTable('JadwalDokter', [{ h: 'Dokter', k: 'nama_dokter' }, { h: 'Poli', f: function (r) { return esc(pm[r.id_poli] || '?'); } }, { h: 'Hari', k: 'hari' }, { h: 'Jam', f: function (r) { return esc(r.jam_mulai + (r.jam_selesai ? '–' + r.jam_selesai : '')); } }, { h: 'Berlaku mulai', f: function (r) { return esc(CH.fmtTgl(r.berlaku_mulai)); } }],
-    function () { return [{ k: 'nama_dokter', label: 'Dokter', type: 'select', opts: docs, empty: '— pilih —', req: true }, { k: 'id_poli', label: 'Poli', type: 'select', opts: (S.poli || []).map(function (p) { return [p.id, p.nama]; }), empty: '— pilih —', req: true }, { k: 'hari', label: 'Hari', type: 'select', opts: ['Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu'].map(function (h) { return [h, h]; }), req: true }, { k: 'jam_mulai', label: 'Jam mulai', type: 'time', req: true }, { k: 'jam_selesai', label: 'Jam selesai', type: 'time' }, { k: 'berlaku_mulai', label: 'Berlaku mulai', type: 'date', def: todayISO(), req: true, hint: 'Saat jam berubah, tambah baris baru dengan tanggal berlaku baru — riwayat lama tetap tersimpan.' }]; },
+  CH.crudTable('JadwalDokter', [{ h: 'Dokter / layanan', f: function (r) { return esc(r.nama_dokter) + (r.layanan === 'ya' ? ' ' + CH.badge('layanan', 'b-blue') : ''); } }, { h: 'Lantai', k: 'lantai' }, { h: 'Poli', f: function (r) { return esc(pm[r.id_poli] || ''); } }, { h: 'Petugas', k: 'petugas' }, { h: 'Hari', k: 'hari' }, { h: 'Jam', f: function (r) { return esc(r.jam_mulai + (r.jam_selesai ? '–' + r.jam_selesai : '')); } }, { h: 'Berlaku mulai', f: function (r) { return esc(CH.fmtTgl(r.berlaku_mulai)); } }],
+    function () { return [{ k: 'nama_dokter', label: 'Dokter', type: 'select', opts: docs, empty: '— pilih (kosongkan bila layanan) —' }, { k: 'nama_layanan', label: 'Layanan tanpa dokter (mis. MCU PAGI, TENSI SORE, ECG)', type: 'text', hint: 'Isi ini bila barisnya bukan dokter.' }, { k: 'id_poli', label: 'Poli', type: 'select', opts: (S.poli || []).map(function (p) { return [p.id, p.nama]; }), empty: '— pilih —' }, { k: 'lantai', label: 'Lantai (G, 2, 3, 4)', type: 'text' }, { k: 'ruang', label: 'Politer / ruang', type: 'text', hint: 'mis. POLITER 2' }, { k: 'petugas', label: 'Petugas', type: 'text', hint: 'mis. p.andy, fatma winarni' }, { k: 'hari', label: 'Hari', type: 'select', opts: ['Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu'].map(function (h) { return [h, h]; }), req: true }, { k: 'jam_mulai', label: 'Jam mulai', type: 'time', req: true }, { k: 'jam_selesai', label: 'Jam selesai', type: 'time' }, { k: 'berlaku_mulai', label: 'Berlaku mulai', type: 'date', def: todayISO(), req: true, hint: 'Saat jam berubah, tambah baris baru dengan tanggal berlaku baru — riwayat lama tetap tersimpan.' }]; },
     { title: 'jam praktik', canDelete: true, hint: 'Versi dengan tanggal berlaku terbaru yang dipakai.', sort: function (a, b) { return a.nama_dokter.localeCompare(b.nama_dokter) || a.hari.localeCompare(b.hari); } });
   // sambungkan id_dokter dari nama saat menyimpan
   var _w = CH.write; CH._jdPatched = true;
@@ -272,7 +272,11 @@ function mLibur() {
 /* jam praktik: isi id_dokter dari nama saat disimpan */
 var _write0 = CH.write;
 CH.write = function (name, args, ok, fail, btn, label) {
-  if (name === 'chSave' && args[0] === 'JadwalDokter') { var d = (S.doctors || []).filter(function (x) { return x.NamaDokter === args[1].nama_dokter; })[0]; args[1].id_dokter = d ? d.ID : ''; }
+  if (name === 'chSave' && args[0] === 'JadwalDokter') {
+    var o = args[1];
+    if (o.nama_layanan) { o.nama_dokter = String(o.nama_layanan).trim(); o.layanan = 'ya'; o.id_dokter = ''; } else { o.layanan = ''; var d = (S.doctors || []).filter(function (x) { return x.NamaDokter === o.nama_dokter; })[0]; o.id_dokter = d ? d.ID : ''; }
+    delete o.nama_layanan;
+  }
   return _write0(name, args, ok, fail, btn, label);
 };
 
@@ -298,7 +302,7 @@ CH.rowsToObjects = function (rows) {
 };
 CH.IMPOR = {
   petugas: { label: 'Petugas', head: 'nama_lengkap', ex: 'Siti Aminah' },
-  jam_dokter: { label: 'Jam praktik dokter', head: 'nama_dokter,poli,hari,jam_mulai,jam_selesai,berlaku_mulai', ex: 'dr. Andi Sp.A,Poli Anak,Senin,08:00,12:00,2026-01-01' },
+  jam_dokter: { label: 'Jadwal dokter & layanan', head: 'nama_dokter,poli,hari,jam_mulai,jam_selesai,lantai,ruang,petugas,jenis', ex: 'dr. Andi Sp.A,Poli Anak,Senin,08:00,12:00,3,POLITER 3,dea,dokter' },
   poli: { label: 'Poli & layanan', head: 'nama,politer,jenis', ex: 'Poli Anak,2,poli' }
 };
 function mImpor() {
@@ -348,3 +352,77 @@ function render_pengaturan() {
   });
 }
 window.__mods.chief_admin = true;
+
+/* ---------- Jadwal Dokter per Lantai (gambar siap bagikan ke grup) ---------- */
+CH.jdl = CH.jdl || { tgl: '', lantai: '', data: null };
+var JDL_WARNA = { G: '#ffffff', '1': '#dbe5f1', '2': '#e6b8b7', '3': '#ffff00', '4': '#92d050' };
+function jdlHari(iso) { var h = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', "JUM'AT", 'SABTU']; return h[new Date(iso + 'T12:00:00').getDay()]; }
+function jdlCanvas(data, filter) {
+  var W = 860, RH = 26, scale = 2, cols = [60, 120, 250, 100, 70, 260];   // lantai, poli, dokter, politer, jam, petugas
+  var blok = (data.lantai || []).filter(function (b) { return !filter || b.lantai === filter; });
+  var tot = 0; blok.forEach(function (b) { tot += b.rows.length + 1; });
+  var H = 44 + RH + tot * RH + 34, cv = document.createElement('canvas'); cv.width = W * scale; cv.height = H * scale;
+  var g = cv.getContext('2d'); g.scale(scale, scale); g.textBaseline = 'middle';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  var X = [0]; cols.forEach(function (w, i) { X.push(X[i] + w); });
+  var cell = function (i, y, txt, o) {
+    o = o || {}; var x = X[i], w = (o.span ? X[i + o.span] - X[i] : cols[i]);
+    if (o.bg) { g.fillStyle = o.bg; g.fillRect(x, y, w, RH); }
+    g.strokeStyle = '#7f7f7f'; g.lineWidth = .6; g.strokeRect(x + .3, y + .3, w - .6, RH - .6);
+    if (txt === '' || txt == null) return;
+    g.font = (o.bold ? 'bold ' : '') + (o.size || 12) + 'px Arial,sans-serif'; g.fillStyle = o.color || '#111'; g.textAlign = o.left ? 'left' : 'center';
+    var s = String(txt); while (g.measureText(s).width > w - 8 && s.length > 3) s = s.slice(0, -2) + '…';
+    var tx = o.left ? x + 6 : x + w / 2; g.fillText(s, tx, y + RH / 2 + .5);
+    if (o.strike) { var tw = g.measureText(s).width; g.strokeStyle = o.color || '#c00000'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(o.left ? tx : tx - tw / 2, y + RH / 2); g.lineTo(o.left ? tx + tw : tx + tw / 2, y + RH / 2); g.stroke(); }
+  };
+  var y = 0;
+  g.fillStyle = '#0b1b2e'; g.fillRect(0, 0, W, 40); g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.textAlign = 'left'; g.fillText('JADWAL DOKTER — ' + jdlHari(data.tanggal) + ', ' + CH.fmtTgl(data.tanggal).toUpperCase(), 14, 20);
+  g.fillStyle = '#c9a24a'; g.fillRect(0, 40, W, 3); y = 44;
+  ['', 'POLI', 'DOKTER', 'POLITER'].forEach(function (t, i) { cell(i, y, t, { bold: true }); }); cell(4, y, jdlHari(data.tanggal), { bold: true, bg: '#ffff00', span: 2 }); y += RH;
+  blok.forEach(function (b) {
+    var y0 = y, warna = JDL_WARNA[b.lantai] || '#d9d9d9';
+    b.rows.forEach(function (r) {
+      var mati = !!(r.cuti || r.libur), bgD = r.layanan ? '#ffffff' : warna, jam = r.jam ? String(r.jam).replace(':', '.') : '';
+      var tint = !r.jam ? '#ffffff' : (r.jam < '12:00' ? '#fde9d9' : '#ebf1de');
+      cell(1, y, r.poli, { size: 10, bg: '#fff', color: mati ? '#7f7f7f' : '#111' });
+      cell(2, y, r.nama.toUpperCase(), { bg: bgD, bold: !r.layanan, strike: mati, color: mati ? '#c00000' : '#111' });
+      cell(3, y, r.ruang, { size: 10, bg: '#fff' });
+      cell(4, y, jam, { bg: tint, strike: mati, color: mati ? '#c00000' : '#111' });
+      var info = r.cuti ? 'CUTI s.d. ' + CH.fmtTgl(r.cuti.sampai) + (r.cuti.pengganti ? ' • pengganti: ' + r.cuti.pengganti : '') : (r.libur ? 'LIBUR' : (r.pengganti ? 'Pengganti: ' + r.pengganti + (r.petugas ? ' • ' + r.petugas : '') : r.petugas));
+      cell(5, y, info, { bg: mati ? '#ffc7ce' : tint, bold: mati, color: mati ? '#c00000' : '#111', size: mati ? 11 : 12 });
+      y += RH;
+    });
+    cell(0, y0, '', { bg: '#fff' }); g.fillStyle = '#fff'; g.fillRect(0, y0, cols[0], y - y0); g.strokeStyle = '#111'; g.lineWidth = 1.5; g.strokeRect(.75, y0 + .75, cols[0] - 1.5, y - y0 - 1.5);
+    g.fillStyle = '#111'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText(b.lantai === '-' ? '?' : b.lantai, cols[0] / 2, y0 + (y - y0) / 2);
+    g.fillStyle = '#000'; g.fillRect(0, y, W, RH * .55); y += RH * .55 + 2;
+  });
+  g.fillStyle = '#666'; g.font = '10px Arial'; g.textAlign = 'left'; g.fillText('Merah dicoret = dokter cuti/libur pada tanggal ini • diperbarui ' + new Date().toLocaleString('id-ID'), 8, H - 12);
+  return cv;
+}
+function render_jdl() {
+  var c = CH.jdl, box = $('section-jdl'); if (!c.tgl) c.tgl = todayISO();
+  box.innerHTML = '<div class="card mb-3"><div class="row-flex" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><button class="btn" id="jdPrev">‹</button><div class="field" style="margin:0"><label>Tanggal</label><input class="input" type="date" id="jdTgl" value="' + c.tgl + '"></div><button class="btn" id="jdNext">›</button><button class="btn" id="jdNow">Hari ini</button>' +
+    '<div class="field" style="margin:0"><label>Lantai</label><select class="input" id="jdLt"></select></div><span style="flex:1"></span><button class="btn primary" id="jdShare">' + ic('send', 14) + ' Bagikan ke grup</button><button class="btn" id="jdDl">' + ic('download', 14) + ' Unduh gambar</button></div><div class="tiny muted mt-2">Gambar ini yang dikirim ke grup. Ubah jadwal, petugas, dan layanan di <a href="#" id="jdMaster">Data Master → Jam Praktik</a>; cuti terbaca otomatis dari menu Ijin Cuti.</div></div><div class="card" id="jdOut" style="overflow:auto;padding:8px">' + CH.skel() + '</div>';
+  var muat = function () { c.tgl = $('jdTgl').value || todayISO(); $('jdOut').innerHTML = CH.skel(); CH.read('chJadwalLantai', [c.tgl], function (d) { c.data = d; jdlGambar(); }, { ttl: 5000 }); };
+  $('jdTgl').onchange = muat; $('jdPrev').onclick = function () { $('jdTgl').value = CH.addDays($('jdTgl').value, -1); muat(); }; $('jdNext').onclick = function () { $('jdTgl').value = CH.addDays($('jdTgl').value, 1); muat(); };
+  $('jdNow').onclick = function () { $('jdTgl').value = todayISO(); muat(); }; $('jdLt').onchange = function () { c.lantai = this.value; jdlGambar(); };
+  $('jdMaster').onclick = function (e) { e.preventDefault(); go('master'); };
+  $('jdShare').onclick = function () { jdlKirim(true); }; $('jdDl').onclick = function () { jdlKirim(false); };
+  muat();
+}
+function jdlGambar() {
+  var c = CH.jdl, d = c.data, el = $('jdOut'); if (!el || !d) return;
+  var opts = [['', 'Semua lantai']].concat((d.lantai || []).map(function (b) { return [b.lantai, 'Lantai ' + b.lantai]; })); $('jdLt').innerHTML = CH.opt(opts, c.lantai, null);
+  if (!d.lantai.length) { el.innerHTML = CH.empty('Belum ada jadwal dokter untuk hari ' + d.hari + '. Impor atau tambahkan di Data Master → Jam Praktik.'); return; }
+  var cv = jdlCanvas(d, c.lantai); el.innerHTML = '<img alt="Jadwal dokter" style="max-width:100%;height:auto;display:block;margin:auto" src="' + cv.toDataURL('image/png') + '">' + (d.jumlahCuti ? '<div class="alert warn mt-2">' + d.jumlahCuti + ' dokter cuti pada tanggal ini (dicoret merah).</div>' : '');
+}
+function jdlKirim(bagikan) {
+  var c = CH.jdl; if (!c.data || !c.data.lantai.length) { toast('Belum ada jadwal', 'Tidak ada yang bisa dikirim.', 'warn'); return; }
+  var cv = jdlCanvas(c.data, c.lantai), nm = 'Jadwal_Dokter_' + c.tgl + (c.lantai ? '_Lt' + c.lantai : '') + '.png';
+  cv.toBlob(function (bl) {
+    var file = new File([bl], nm, { type: 'image/png' });
+    if (bagikan && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Jadwal Dokter ' + CH.fmtTgl(c.tgl) }).catch(function () { }); return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = nm; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+    if (bagikan) toast('Gambar diunduh', 'Perangkat ini tidak bisa membagikan langsung; kirim gambar yang baru diunduh ke grup.', 'info');
+  }, 'image/png');
+}

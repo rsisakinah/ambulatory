@@ -7,7 +7,7 @@ window.__mods = window.__mods || {};
 CH.ACCESS = {
   portal: 'spk', usg: 'spk', panoramic: 'spk', rehab: 'spk', cuti: 'spk', jadwal: 'spk', foto: 'spk', sdr: 'spk',
   lapor: 'spk', rehabmedik: 'spk', rusak: 'spk', info: 'spk',
-  dash: 'pk', jwd: 'pk', hadir: 'pk', pgm: 'pk', mutu: 'pk', rapat: 'pk', pengumuman: 'pk', rusakrekap: 'pk',
+  dash: 'pk', jwd: 'pk', jdl: 'pk', hadir: 'pk', pgm: 'pk', mutu: 'pk', rapat: 'pk', pengumuman: 'pk', rusakrekap: 'pk',
   riwayat: 'k', statistik: 'k', arsip: 'k', rekap: 'k', kunjungan: 'k', komplain: 'k', iki: 'k', px: 'k', master: 'k', pengaturan: 'k',
   dokter: 'k', template: 'k', pengguna: 'k', dokumen: 'k'
 };
@@ -15,7 +15,7 @@ CH.ACCESS = {
 CH.K_HIDE = ['usg', 'panoramic', 'rehab', 'cuti', 'jadwal', 'sdr', 'foto'];
 CH.NAV2 = {
   info: ['bell', 'Pengumuman'], pgm: ['bell', 'Kelola Pengumuman'], lapor: ['clipboard', 'Laporan Harian Poli'], rehabmedik: ['repeat', 'Rehab Medik Harian'], rusak: ['alert', 'Lapor Kerusakan'],
-  dash: ['grid', 'Dashboard'], jwd: ['calendar', 'Jadwal Mingguan'], hadir: ['users', 'Kehadiran & Ketepatan'], mutu: ['pie', 'Indikator Mutu'], rusakrekap: ['alert', 'Rekap Kerusakan'],
+  dash: ['grid', 'Dashboard'], jwd: ['calendar', 'Jadwal Mingguan'], jdl: ['clipboard', 'Jadwal per Lantai'], hadir: ['users', 'Kehadiran & Ketepatan'], mutu: ['pie', 'Indikator Mutu'], rusakrekap: ['alert', 'Rekap Kerusakan'],
   rekap: ['table', 'Rekap Laporan'], kunjungan: ['pie', 'Kunjungan Bulanan'], komplain: ['alert', 'Komplain'], iki: ['shield', 'Penilaian IKI'], px: ['lock', 'Poli Exclusive'],
   dokumen: ['file', 'Dokumen & Alat'], master: ['briefcase', 'Data Master'], pengaturan: ['id', 'Pengaturan'], arsip: ['file', 'Arsip Surat']
 };
@@ -26,7 +26,7 @@ CH.GROUPS = [
   ['Buat Dokumen', ['usg', 'panoramic', 'rehab']],
   ['Surat Dokter', ['cuti', 'jadwal', 'sdr']],
   ['Alat', ['foto']],
-  ['Jadwal & Kehadiran', ['jwd', 'hadir']],
+  ['Jadwal & Kehadiran', ['jwd', 'jdl', 'hadir']],
   ['Mutu', ['mutu', 'komplain', 'rusakrekap']],
   ['Rapat & Layar TV', ['rapat', 'pgm', 'pengumuman']],
   ['Laporan', ['rekap', 'kunjungan', 'px', 'iki']],
