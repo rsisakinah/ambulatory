@@ -6,7 +6,7 @@
   var FN = ['login', 'logout', 'api', 'getMeetingForAbsen', 'submitAttendance', 'layarCutiData', 'layarAntrian', 'layarGambar', 'sdrVerifyData', 'sdrDownload', 'staf'];
   /* Aksi baca yang aman diulang otomatis bila jaringan putus. Tulis TIDAK pernah diulang. */
   function boleh(fn, args) {
-    if (fn === 'api') return /^(get|list|load|layar)/i.test(String(args[1] || ''));
+    if (fn === 'api') return /^(get|list|load|layar|chBatch)/i.test(String(args[1] || ''));
     return /^(getMeetingForAbsen|layar|sdrVerifyData)/.test(fn);
   }
   /* Pengukur kecepatan: ketik Perf.table() di konsol. total = lama di layar, server = kerja server, jaringan = selisihnya (cold start, redirect, koneksi). */

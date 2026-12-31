@@ -184,8 +184,15 @@ function render_master() {
   $('section-master').innerHTML = CH.pageHead('Data Master', 'Petugas, poli, ruangan, jam praktik dokter. Impor massal dari Excel tersedia.') +
     '<div class="row-flex mb-3" style="gap:6px;flex-wrap:wrap">' + tabs.map(function (t) { return '<button class="btn sm' + (CH.mtab === t[0] ? ' primary' : '') + '" data-mt="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div id="mBody"></div>';
   [].forEach.call($('section-master').querySelectorAll('[data-mt]'), function (b) { b.onclick = function () { CH.mtab = b.getAttribute('data-mt'); render_master(); }; });
-  S.petugas = null; S.poli = null;
-  CH.ref(function () { ({ petugas: mPetugas, poli: mPoli, ruangan: mRuangan, jd: mJd, libur: mLibur, impor: mImpor })[CH.mtab](); });
+  var jalan = function () { ({ petugas: mPetugas, poli: mPoli, ruangan: mRuangan, jd: mJd, libur: mLibur, impor: mImpor })[CH.mtab](); };
+  var tbl = { petugas: 'Petugas', poli: 'Poli', ruangan: 'Ruangan', jd: 'JadwalDokter', libur: 'LiburPengganti' }[CH.mtab];
+  if (tbl && (!S.petugas || !S.poli || CH.refStale)) {   // rujukan + daftar tabel dalam SATU panggilan
+    call('chBatch', [[['chStafInit', []], ['chList', [tbl]]]], function (res) {
+      if (res[0] && res[0].success !== false) CH.applyRef(res[0].data);
+      if (res[1] && res[1].success !== false) CH.prime('chList', [tbl], res[1].data);
+      jalan();
+    }, function () { CH.ref(jalan); });
+  } else CH.ref(jalan);
 }
 CH.crudTable = function (table, cols, fields, o) {
   o = o || {};
@@ -193,7 +200,11 @@ CH.crudTable = function (table, cols, fields, o) {
   body.innerHTML = '<div class="row-flex between mb-2"><span class="small muted">' + (o.hint || '') + '</span>' + (o.noAdd ? '' : '<button class="btn primary sm" id="crAdd">' + ic('plus', 14) + ' Tambah</button>') + '</div><div id="crList">' + CH.skel() + '</div>';
   var rows = [];
   var open = function (r) {
-    CH.form((r ? 'Ubah ' : 'Tambah ') + o.title, fields(r), r || (o.def || {}), function (v, done, btn) { if (r) v.id = r.id; CH.write('chSave', [table, v], function () { S.petugas = null; S.poli = null; done(); reload(); }, function (m) { done(m); }, btn); }, { extra: (r && o.canDelete ? '<button class="btn danger" type="button" id="crDel" style="margin-right:auto">Hapus</button>' : '') });
+    CH.form((r ? 'Ubah ' : 'Tambah ') + o.title, fields(r), r || (o.def || {}), function (v, done, btn) { if (r) v.id = r.id; var master = /^(Petugas|Poli|Ruangan|JadwalDokter|LiburPengganti)$/.test(table);
+      CH.write(master ? 'chSaveMaster' : 'chSave', [table, v], function (d) {
+        if (master && d && d.ref) { CH.applyRef(d.ref); if (d.daftar) CH.prime('chList', [table], d.daftar); } else { S.petugas = null; S.poli = null; }
+        done(); reload();
+      }, function (m) { done(m); }, btn); }, { extra: (r && o.canDelete ? '<button class="btn danger" type="button" id="crDel" style="margin-right:auto">Hapus</button>' : '') });
     if (r && o.canDelete) $('crDel').onclick = function () { confirmBox('Hapus data ini?', function () { CH.write('chRemove', [table, r.id], function () { $('chFormModal').classList.remove('open'); reload(); }); }); };
   };
   if ($('crAdd')) $('crAdd').onclick = function () { open(null); };
@@ -326,7 +337,9 @@ function mImpor() {
 function render_pengaturan() {
   var box = $('section-pengaturan');
   box.innerHTML = CH.pageHead('Pengaturan', '') + '<div id="stBody">' + CH.skel() + '</div>';
-  call('chGetPengaturan', [], function (p) {
+  call('chBatch', [[['chGetPengaturan', []], ['chList', ['Log']]]], function (res) {
+    var p = res[0] && res[0].data, logRows = res[1] && res[1].success !== false ? res[1].data : [];
+    if (!p) { toast('Gagal memuat', (res[0] && res[0].message) || '', 'err'); return; }
     var link = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'index.html?s=' + p.kodeStaf;
     $('stBody').innerHTML = '<div class="card mb-3"><h6 class="mb-2">Tautan staf (tanpa login)</h6><p class="small muted mb-2">Bagikan tautan ini ke grup WhatsApp staf. Siapa pun yang memegang tautan dapat membuat dokumen dan mengisi laporan, tetapi tidak dapat melihat data pasien atau arsip. Ganti kode bila tautan bocor.</p>' +
       '<div class="row-flex" style="flex-wrap:nowrap"><input class="input" id="stLink" readonly value="' + esc(link) + '"><button class="btn sm" id="stCopy">' + ic('copy', 13) + ' Salin</button><button class="btn sm danger" id="stNew">Ganti kode</button></div></div>' +
@@ -339,7 +352,7 @@ function render_pengaturan() {
     $('stCopy').onclick = function () { $('stLink').select(); try { document.execCommand('copy'); toast('Tersalin', 'Tautan staf disalin.'); } catch (e) { /* abaikan */ } };
     $('stNew').onclick = function () { confirmBox('Ganti kode? Tautan lama langsung tidak berlaku dan semua staf perlu tautan baru.', function () { CH.write('chGantiKodeStaf', [], function () { toast('Kode diganti', 'Bagikan tautan yang baru.'); render_pengaturan(); }); }); };
     $('stSave').onclick = function () { CH.write('chSavePengaturan', [{ toleransiTerlambat: $('stTol').value, pejabatPenilai: $('stPen').value, masaSimpanHari: $('stSim').value }], function () { toast('Tersimpan', 'Pengaturan diperbarui.'); }, null, $('stSave')); };
-    call('chList', ['Log'], function (rows) { $('stLog').innerHTML = CH.table([{ h: 'Waktu', f: function (r) { return esc(r.waktu.replace('T', ' ')); } }, { h: 'Pengguna', k: 'id_user' }, { h: 'Aksi', k: 'aksi' }, { h: 'Objek', k: 'objek' }], rows.slice(0, 60), { empty: 'Belum ada log.' }); });
+    $('stLog').innerHTML = CH.table([{ h: 'Waktu', f: function (r) { return esc(r.waktu.replace('T', ' ')); } }, { h: 'Pengguna', k: 'id_user' }, { h: 'Aksi', k: 'aksi' }, { h: 'Objek', k: 'objek' }], logRows.slice(0, 60), { empty: 'Belum ada log.' });
   });
 }
 window.__mods.chief_admin = true;

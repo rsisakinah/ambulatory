@@ -34,6 +34,16 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## Simpan & buka menu lebih cepat (v2.8.0, tahap C audit kecepatan)
+
+Yang diganti: **Chief.gs** (deploy sebagai *Versi baru*) dan **ZIP web**. `Kode.gs` tidak berubah sejak v2.7.1.
+
+- **Simpan data master = 1 panggilan.** Poli, Petugas, Ruangan, Jam praktik, dan Libur/pengganti kini disimpan lewat `chSaveMaster`. Balasannya sudah membawa daftar terbaru dan data rujukan (dropdown), jadi layar tidak perlu memuat ulang. Sebelumnya: simpan + muat rujukan + muat daftar (3 panggilan berurutan, ±9 dtk).
+- **Data Master & Pengaturan dibuka dengan 1 panggilan** (`chBatch`) saat rujukan belum ada. Pindah antar tab master tidak lagi memuat ulang rujukan; hanya dimuat ulang setelah ada perubahan master atau impor.
+- `chBatch` hanya menerima aksi **baca** (maks. 6). Hak akses Kepala Poli tetap diperiksa untuk setiap aksi di dalamnya. Aksi tulis ditolak.
+- Perkiraan dari ukuran Anda (`Perf.table()`): simpan master ±9 dtk → ±4 dtk, buka menu ±4 dtk → ±2 dtk. Ini **perkiraan, belum diukur di aplikasi asli**.
+- Setelah dipasang, buka Data Master, simpan satu poli, lalu jalankan `Perf.table()` di Console dan kirim hasilnya agar bisa dibandingkan.
+
 ## Kecepatan & ketahanan (v2.7.1, tahap A audit)
 - **Kunci sibuk tidak lagi membuat pengguna menunggu 20 detik lalu gagal.** Server menolak cepat (±8 detik) dengan pesan "Server sedang sibuk. Mencoba ulang otomatis…", dan aplikasi mengulang sendiri sampai 2 kali. Aman karena pada saat itu belum ada data yang tertulis.
 - **Simpan satu data lebih hemat:** pembacaan sheet saat simpan turun dari 4 menjadi 2 (header sheet tidak dibaca ulang).

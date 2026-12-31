@@ -220,8 +220,28 @@ CH.read = function (name, args, render, opt) {
   }, function (m) { if (!fromCache) { if (opt.onErr) opt.onErr(m); else toast('Gagal memuat', m, 'err'); } });
 };
 CH.bust = function () { CH.ver++; CH.cache = {}; try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('chc_') === 0) sessionStorage.removeItem(k); }); } catch (e) { /* abaikan */ } };
+/* Isi cache baca dengan data yang sudah didapat dari panggilan lain (tanpa panggilan server tambahan). */
+CH.prime = function (name, args, data) {
+  var k = CH.key(name, args); CH.cache[k] = { d: data, h: CH.hash(data), t: Date.now(), ver: CH.ver };
+  try { sessionStorage.setItem('chc_' + k, JSON.stringify(CH.cache[k])); } catch (e) { /* kuota */ }
+};
+/* Terapkan data rujukan (petugas, poli, ruangan, dokter per poli) ke state. */
+CH.applyRef = function (d) {
+  S.petugas = d.petugas; S.poli = d.poli; S.ruangan = d.ruangan; S.jadwalHariIni = d.jadwalHariIni; S.dokterPoli = d.dokterPoli || {};
+  if (d.pengumuman !== undefined) S.pengumuman = d.pengumuman; if (d.toleransi !== undefined) S.toleransi = d.toleransi; if (d.tanggal !== undefined) S.tanggal = d.tanggal;
+  CH.refStale = false;
+};
+/* Beberapa bacaan dalam satu panggilan; hasil tiap aksi mengisi cache dan diserahkan ke cb(daftarData). */
+CH.batch = function (calls, cb, fail) {
+  call('chBatch', [calls], function (res) {
+    var ok = true, datas = res.map(function (r, i) { if (!r || r.success === false) { ok = false; return null; } if (calls[i][0] !== 'chStafInit') CH.prime(calls[i][0], calls[i][1], r.data); return r.data; });
+    if (!ok) { var bad = res.filter(function (r) { return !r || r.success === false; })[0]; if (fail) fail((bad && bad.message) || 'Gagal memuat'); else toast('Gagal memuat', (bad && bad.message) || '', 'err'); return; }
+    cb(datas);
+  }, fail);
+};
 CH.write = function (name, args, ok, fail, btn, label) {
   if (btn) setBusy(btn, true, label || 'Menyimpan…');
+  if (/^(chImpor|chPoliGabung|chJadwalBersihkan)$/.test(name) || ((name === 'chSave' || name === 'chRemove') && /^(Petugas|Poli|Ruangan|JadwalDokter|LiburPengganti)$/.test(String((args || [])[0])))) CH.refStale = true;
   call(name, args || [], function (d, r) { if (btn) setBusy(btn, false); CH.bust(); if (ok) ok(d, r); },
     function (m) { if (btn) setBusy(btn, false); if (fail) fail(m); else toast('Gagal', m, 'err'); });
 };

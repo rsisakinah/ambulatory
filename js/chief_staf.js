@@ -2,9 +2,9 @@
 
 /* Data rujukan (petugas, poli, ruangan, jadwal hari ini). Staf sudah memuatnya saat boot; PJ/Kepala memuat lewat chStafInit. */
 CH.ref = function (cb) {
-  if (S.petugas && S.poli) { cb(); return; }
+  if (S.petugas && S.poli && !CH.refStale) { cb(); return; }
   call('chStafInit', [], function (d) {
-    S.petugas = d.petugas; S.poli = d.poli; S.ruangan = d.ruangan; S.jadwalHariIni = d.jadwalHariIni; S.dokterPoli = d.dokterPoli || {}; S.pengumuman = d.pengumuman; S.toleransi = d.toleransi; S.tanggal = d.tanggal;
+    CH.applyRef(d);
     cb();
   });
 };
