@@ -34,6 +34,25 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## PIN staf bersama, jadwal lantai, impor surat sakit (v2.9.2)
+
+1. **PIN staf satu untuk semua.** Saat staf menerbitkan Surat Istirahat, Ijin Cuti Dokter, atau Ijin Perubahan Jadwal, layar hanya meminta PIN (tanpa memilih nama petugas). Kepala Poli membuat PIN di **Pengaturan → PIN staf** (4–8 angka), lalu membagikannya ke staf. PIN tersimpan sebagai hash di server, tidak pernah dikirim ke browser. Salah 5 kali terkunci 15 menit untuk semua staf. Sebelum PIN staf dibuat, PIN petugas lama masih diterima supaya tidak ada gangguan.
+2. **Layanan non-poli di Jadwal per Lantai.** Baris layanan (MCU, tensi, ECG, dan sejenisnya) tetap tampil di bawah dokter pada lantainya. Lantai diambil dari isian lantai, jika kosong dari lantai poli, dan jika keduanya kosong masuk kelompok "-". Form jam praktik meminta lantai atau poli untuk layanan baru.
+3. **Impor PDF surat sakit selalu berformat baku.** Apa pun bentuk PDF dari Zicare (A4 portrait, A5 landscape, tata letak berbeda), aplikasi membaca isinya lalu menyusun ulang halaman dengan ukuran dan tata letak yang sama dengan contoh resmi: A5 landscape, pita hijau dan logo RS di kanan. Tanda tangan dokter diambil dari PDF asli, QR ditambahkan di area kosong kiri bawah. Data yang Anda perbaiki di layar "Periksa data" ikut masuk ke PDF final. Catatan: font memakai Helvetica (mirip Arial), jadi bentuk huruf bisa sedikit berbeda dari cetakan Zicare. Diagnosa yang sangat panjang diperkecil, dan di atas dua baris akan dipotong.
+   Bila teks tidak bisa dibaca (PDF hasil foto/scan), impor ditolak seperti sebelumnya. Bila penyusunan ulang gagal karena sebab lain, PDF asli dipakai apa adanya.
+
+## Laporan Harian lengkap, jadwal per hari, IKI lengkap (v2.9.0)
+
+Yang diganti: **Chief.gs** (deploy sebagai *Versi baru*) dan **ZIP web**. `Kode.gs` tidak berubah.
+
+- **Toleransi keterlambatan dokter = 60 menit.** Nilai lama (30) dimigrasi otomatis satu kali; setelah itu bisa diubah lagi di Pengaturan.
+- **Hanya poli spesialis yang dihitung terlambat.** Poli berjenis *tugas/layanan* dan *exclusive* tidak dihitung (dashboard, rekap, Ketepatan Dokter, indikator mutu). Nama layanan tampil apa adanya di laporan.
+- **Menu baru "Laporan Harian"** (Kepala & PJ): satu gambar per tanggal berisi jam praktik, jam datang, Tepat waktu (hijau) / Terlambat (merah), seluruh angka pasien tiap poli, Poli Exclusive dan Vaksin (jumlah pasien saja, tanpa dokter/petugas), rehab medik, dan **total di bawah** tanpa tanda tangan. Tombol **Kirim JPG ke grup** memakai menu bagikan HP; bila perangkat tak mendukung, gambar diunduh.
+- **Rehab medik** muncul di: Dashboard (kartu Rehab Medik Harian), Kunjungan Bulanan, dan kini di Laporan Harian. Diisi staf lewat menu *Rehab Medik Harian*.
+- **IKI → tab "Laporan lengkap"**: setiap petugas, setiap uraian sasaran dan nilainya, disiplin, 10 aspek kemampuan, nilai akhir, status, serta catatan penilai. Ada PDF dan Excel.
+- **Jadwal Mingguan**: tombol *Susun jadwal per hari*. Satu hari disusun lengkap (poli, dokter, jam, petugas), dapat diisi otomatis dari jadwal dokter, lalu **Simpan sekali**.
+- **Form laporan staf**: asisten maksimal 2 orang, dengan kolom cari nama (dan nama lain yang diketik dihitung dalam batas 2).
+
 ## Simpan & buka menu lebih cepat (v2.8.0, tahap C audit kecepatan)
 
 Yang diganti: **Chief.gs** (deploy sebagai *Versi baru*) dan **ZIP web**. `Kode.gs` tidak berubah sejak v2.7.1.

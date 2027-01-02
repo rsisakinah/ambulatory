@@ -7,14 +7,14 @@ window.__mods = window.__mods || {};
 CH.ACCESS = {
   portal: 'spk', usg: 'spk', panoramic: 'spk', rehab: 'spk', cuti: 'spk', jadwal: 'spk', foto: 'spk', sdr: 'spk',
   lapor: 'spk', rehabmedik: 'spk', rusak: 'spk', info: 'spk',
-  dash: 'pk', jwd: 'pk', jdl: 'pk', hadir: 'k', pgm: 'pk', mutu: 'pk', rapat: 'pk', pengumuman: 'pk', rusakrekap: 'pk',
+  dash: 'pk', lapharian: 'pk', jwd: 'pk', jdl: 'pk', hadir: 'k', pgm: 'pk', mutu: 'pk', rapat: 'pk', pengumuman: 'pk', rusakrekap: 'pk',
   riwayat: 'k', statistik: 'k', arsip: 'k', rekap: 'k', kunjungan: 'k', komplain: 'k', iki: 'k', px: 'k', master: 'k', pengaturan: 'k',
   dokter: 'k', template: 'k', pengguna: 'k', dokumen: 'k'
 };
 /* Kepala Poli: menu dokumen & alat digabung jadi satu menu "Dokumen & Alat" (di bawah Laporan) */
 CH.K_HIDE = ['usg', 'panoramic', 'rehab', 'cuti', 'jadwal', 'sdr', 'foto'];
 CH.NAV2 = {
-  info: ['bell', 'Pengumuman'], pgm: ['bell', 'Kelola Pengumuman'], lapor: ['clipboard', 'Laporan Harian Poli'], rehabmedik: ['repeat', 'Rehab Medik Harian'], rusak: ['alert', 'Lapor Kerusakan'],
+  info: ['bell', 'Pengumuman'], pgm: ['bell', 'Kelola Pengumuman'], lapor: ['clipboard', 'Isi Laporan Harian Poli'], lapharian: ['table', 'Laporan Harian'], rehabmedik: ['repeat', 'Rehab Medik Harian'], rusak: ['alert', 'Lapor Kerusakan'],
   dash: ['grid', 'Dashboard'], jwd: ['calendar', 'Jadwal Mingguan'], jdl: ['clipboard', 'Jadwal per Lantai'], hadir: ['clock', 'Ketepatan Dokter'], mutu: ['pie', 'Indikator Mutu'], rusakrekap: ['alert', 'Rekap Kerusakan'],
   rekap: ['table', 'Rekap Laporan'], kunjungan: ['pie', 'Kunjungan Bulanan'], komplain: ['alert', 'Komplain'], iki: ['shield', 'Penilaian IKI'], px: ['lock', 'Poli Exclusive'],
   dokumen: ['file', 'Dokumen & Alat'], master: ['briefcase', 'Data Master'], pengaturan: ['id', 'Pengaturan'], arsip: ['file', 'Arsip Surat']
@@ -22,7 +22,7 @@ CH.NAV2 = {
 /* kelompok menu (urutan sidebar) */
 CH.GROUPS = [
   ['', ['portal']],
-  ['Harian', ['dash', 'info', 'lapor', 'rehabmedik', 'rusak']],
+  ['Harian', ['dash', 'info', 'lapor', 'rehabmedik', 'rusak', 'lapharian']],
   ['Buat Dokumen', ['usg', 'panoramic', 'rehab']],
   ['Surat Dokter', ['cuti', 'jadwal', 'sdr']],
   ['Alat', ['foto']],
@@ -111,24 +111,20 @@ CH.kodeSalah = function (m) {
 
 /* ---------- PIN petugas (bukan login): dipakai saat menerbitkan surat istirahat / cuti dokter ---------- */
 CH.askPin = function (ok, cancel) {
-  var p = CH.pin; if (p && Date.now() - p.t < 180000) { p.t = Date.now(); ok({ id: p.id, pin: p.pin }); return; }
-  var opts = (S.petugas || []).filter(function (x) { return x.adaPin; }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === CH.stafId() ? ' selected' : '') + '>' + esc(x.nama) + '</option>'; }).join('');
+  var p = CH.pin; if (p && Date.now() - p.t < 180000) { p.t = Date.now(); ok({ pin: p.pin }); return; }
   var m = $('chPinModal');
   if (!m) { m = document.createElement('div'); m.className = 'modal top'; m.id = 'chPinModal'; document.body.appendChild(m); }
-  m.innerHTML = '<div class="modal-box"><div class="modal-head"><h5>Konfirmasi petugas</h5></div><div class="modal-body">' +
-    '<p class="small muted mb-2">Pilih nama Anda dan masukkan PIN untuk menerbitkan dokumen ini. PIN bukan kata sandi login.</p>' +
-    (opts ? '<div class="field mb-2"><label>Nama petugas</label><select class="input" id="chPinWho">' + opts + '</select></div>' +
-      '<div class="field mb-2"><label>PIN</label><input class="input" id="chPinVal" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>'
-      : '<div class="alert warn">Belum ada petugas yang memiliki PIN. Minta Kepala Poli membuat PIN di menu Data Master → Petugas.</div>') +
-    '<div id="chPinErr" class="alert err hidden mt-2"></div></div><div class="modal-foot"><button class="btn" type="button" id="chPinNo">Batal</button>' + (opts ? '<button class="btn primary" type="button" id="chPinOk">Lanjut</button>' : '') + '</div></div>';
+  m.innerHTML = '<div class="modal-box"><div class="modal-head"><h5>Masukkan PIN</h5></div><div class="modal-body">' +
+    '<p class="small muted mb-2">Masukkan PIN staf untuk menerbitkan dokumen ini. PIN sama untuk semua staf dan bukan kata sandi login.</p>' +
+    '<div class="field mb-2"><label>PIN</label><input class="input" id="chPinVal" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>' +
+    '<div id="chPinErr" class="alert err hidden mt-2"></div></div><div class="modal-foot"><button class="btn" type="button" id="chPinNo">Batal</button><button class="btn primary" type="button" id="chPinOk">Lanjut</button></div></div>';
   m.classList.add('open');
   var close = function () { m.classList.remove('open'); };
   $('chPinNo').onclick = function () { close(); if (cancel) cancel(); };
-  if (!opts) return;
   var go1 = function () {
-    var id = $('chPinWho').value, pin = $('chPinVal').value.trim();
+    var pin = $('chPinVal').value.trim();
     if (!/^\d{4,8}$/.test(pin)) { $('chPinErr').textContent = 'PIN terdiri dari 4–8 angka.'; $('chPinErr').classList.remove('hidden'); return; }
-    CH.pin = { id: id, pin: pin, t: Date.now() }; CH.setStafId(id); close(); ok({ id: id, pin: pin });
+    CH.pin = { pin: pin, t: Date.now() }; close(); ok({ pin: pin });
   };
   $('chPinOk').onclick = go1;
   $('chPinVal').onkeydown = function (e) { if (e.key === 'Enter') go1(); };
@@ -254,6 +250,24 @@ CH.monday = function (iso) { var d = new Date(iso + 'T12:00:00'), w = d.getDay()
 CH.today = function () { return S.tanggal && S.mode === 'staf' ? S.tanggal : todayISO(); };
 CH.opt = function (list, sel, empty) { return (empty ? '<option value="">' + esc(empty) + '</option>' : '') + list.map(function (x) { var v = x[0], l = x[1]; return '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join(''); };
 /** Dokter sesuai poli (dari jadwal dokter yang diimpor) → [[nama, nama]] */
+/* Pemilih nama dengan kolom cari dan batas jumlah. boxId = elemen kosong; list = [[id, label]]; sel = id terpilih awal.
+   Mengembalikan { get() }. */
+CH.picker = function (boxId, list, sel, max) {
+  var box = $(boxId), pilih = (sel || []).filter(function (x) { return list.some(function (l) { return l[0] === x; }); }).slice(0, max || 99), peta = {};
+  list.forEach(function (l) { peta[l[0]] = l[1]; });
+  box.innerHTML = '<div class="pk-chips row-flex" style="flex-wrap:wrap;gap:6px;margin-bottom:6px"></div><input class="input pk-q" placeholder="Cari nama…" autocomplete="off"><div class="pk-list" style="max-height:170px;overflow:auto;margin-top:6px;border:1px solid var(--line,#ddd);border-radius:8px"></div><div class="tiny muted mt-1 pk-info"></div>';
+  var chips = box.querySelector('.pk-chips'), q = box.querySelector('.pk-q'), ls = box.querySelector('.pk-list'), inf = box.querySelector('.pk-info');
+  function gambar() {
+    chips.innerHTML = pilih.map(function (id) { return '<span class="badge b-green" style="gap:6px">' + esc(peta[id]) + ' <a href="#" data-x="' + esc(id) + '" style="text-decoration:none" aria-label="Hapus">×</a></span>'; }).join('') || '<span class="tiny muted">Belum ada yang dipilih.</span>';
+    var k = q.value.trim().toLowerCase(), pe = list.filter(function (l) { return !k || String(l[1]).toLowerCase().indexOf(k) >= 0; });
+    ls.innerHTML = pe.length ? pe.map(function (l) { var on = pilih.indexOf(l[0]) >= 0, pen = !on && max && pilih.length >= max; return '<button type="button" class="pk-it" data-id="' + esc(l[0]) + '" style="display:flex;width:100%;justify-content:space-between;padding:8px 10px;border:0;border-bottom:1px solid var(--line,#eee);background:' + (on ? 'rgba(0,160,90,.12)' : 'transparent') + ';opacity:' + (pen ? .45 : 1) + ';text-align:left;cursor:pointer"><span>' + esc(l[1]) + '</span><b>' + (on ? '✓' : '') + '</b></button>'; }).join('') : '<div class="tiny muted" style="padding:8px">Tidak ada nama yang cocok.</div>';
+    inf.textContent = max ? 'Dipilih ' + pilih.length + ' dari maksimal ' + max + '.' : 'Dipilih ' + pilih.length + '.';
+    [].forEach.call(chips.querySelectorAll('[data-x]'), function (a) { a.onclick = function (e) { e.preventDefault(); pilih.splice(pilih.indexOf(a.getAttribute('data-x')), 1); gambar(); }; });
+    [].forEach.call(ls.querySelectorAll('.pk-it'), function (b) { b.onclick = function () { var id = b.getAttribute('data-id'), i = pilih.indexOf(id); if (i >= 0) pilih.splice(i, 1); else { if (max && pilih.length >= max) { toast('Maksimal ' + max + ' orang', 'Hapus salah satu dulu.', 'warn'); return; } pilih.push(id); } gambar(); }; });
+  }
+  q.oninput = gambar; gambar();
+  return { get: function () { return pilih.slice(); }, count: function () { return pilih.length; } };
+};
 CH.dokterDiPoli = function (idPoli) { return ((S.dokterPoli || {})[idPoli] || []).map(function (d) { return [d.nama, d.nama]; }); };
 CH.petugasOpt = function (sel, empty) { return CH.opt((S.petugas || []).map(function (p) { return [p.id, p.nama]; }), sel, empty); };
 CH.badge = function (t, c) { return '<span class="badge ' + (c || 'b-blue') + '">' + esc(t) + '</span>'; };

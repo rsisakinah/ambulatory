@@ -11,7 +11,7 @@ function render_dash() {
     var el = $('dashBody'); if (!el) return;
     var k = d.ketepatan, h = '<div class="grid cols-4 mb-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' +
       CH.kpi('Sesi tanpa petugas', d.sesiTanpaPetugas, 'hari ini', d.sesiTanpaPetugas ? 'danger' : '') +
-      CH.kpi('Laporan belum masuk', d.laporanBelum.length, 'hari ini', d.laporanBelum.length ? 'gold' : '') +
+      CH.kpi('Laporan belum masuk', (d.laporanBelum || []).length, 'hari ini', (d.laporanBelum || []).length ? 'gold' : '') +
       CH.kpi('Dokter tepat waktu', k.persen === null ? '–' : k.persen + '%', 'rata-rata terlambat ' + k.rataTerlambat + ' mnt (toleransi ' + k.toleransi + ')') +
       CH.kpi('Alat rusak', d.alatRusak, d.alatMenghambat + ' menghambat layanan', d.alatMenghambat ? 'danger' : '') +
       (d.komplainTerbuka !== undefined ? CH.kpi('Komplain terbuka', d.komplainTerbuka, 'belum selesai', d.komplainTerbuka ? 'gold' : '') : '') + '</div>';
@@ -66,12 +66,12 @@ function render_jwd() {
     var box = $('section-jwd');
     box.innerHTML = CH.pageHead('Jadwal Mingguan', 'Senin–Sabtu. Tempatkan petugas pada tiap sesi praktik dokter.',
       '<button class="btn sm" id="wkPrev">&larr;</button><b id="wkLabel"></b><button class="btn sm" id="wkNext">&rarr;</button><button class="btn sm" id="wkNow">Minggu ini</button>' +
-      '<button class="btn sm" id="wkCopy">' + ic('copy', 14) + ' Salin minggu lalu</button><button class="btn sm" id="wkFill">' + ic('refresh', 14) + ' Isi dari jadwal dokter</button><button class="btn sm primary" id="wkAdd">' + ic('plus', 14) + ' Sesi baru</button>') + '<div id="wkWarn"></div><div id="wkGrid">' + CH.skel() + '</div>';
+      '<button class="btn sm" id="wkCopy">' + ic('copy', 14) + ' Salin minggu lalu</button><button class="btn sm" id="wkFill">' + ic('refresh', 14) + ' Isi dari jadwal dokter</button><button class="btn sm primary" id="wkAdd">' + ic('plus', 14) + ' Susun jadwal per hari</button>') + '<div id="wkWarn"></div><div id="wkGrid">' + CH.skel() + '</div>';
     $('wkPrev').onclick = function () { CH.wk = CH.addDays(CH.wk, -7); render_jwd(); }; $('wkNext').onclick = function () { CH.wk = CH.addDays(CH.wk, 7); render_jwd(); };
     $('wkNow').onclick = function () { CH.wk = CH.monday(todayISO()); render_jwd(); };
     $('wkCopy').onclick = function () { confirmBox('Salin semua sesi minggu ' + CH.fmtTgl(CH.addDays(CH.wk, -7)) + ' ke minggu ini? Sesi yang sudah ada dilewati.', function () { CH.write('chSalinMinggu', [CH.addDays(CH.wk, -7), CH.wk], function (d, r) { toast('Selesai', r.message || '', 'ok'); render_jwd(); }, null, $('wkCopy')); }); };
     $('wkFill').onclick = function () { CH.write('chBuatDariDokter', [CH.wk], function (d, r) { toast('Selesai', r.message || ''); render_jwd(); }, null, $('wkFill')); };
-    $('wkAdd').onclick = function () { jwdEdit(null, CH.wk); };
+    $('wkAdd').onclick = function () { var t = todayISO(); jwdHari(t >= CH.wk && t <= CH.addDays(CH.wk, 5) ? t : CH.wk); };
     jwdLoad();
   });
 }
@@ -97,7 +97,7 @@ function jwdLoad() {
     g.innerHTML = h + '</div>';
     $('wkWarn').innerHTML = w.peringatan.length ? '<div class="alert warn mb-2">' + ic('alert') + '<div>Peringatan: ' + w.peringatan.map(function (x) { return esc((pt[x.id_petugas] ? pt[x.id_petugas].nama : '?') + ' dijadwalkan rangkap pada ' + CH.fmtTgl(x.tanggal)); }).join('; ') + '.</div></div>' : '';
     [].forEach.call(g.querySelectorAll('[data-jw]'), function (el) { el.onclick = function () { jwdEdit(w.jadwal.filter(function (j) { return j.id === el.getAttribute('data-jw'); })[0]); }; });
-    [].forEach.call(g.querySelectorAll('[data-addday]'), function (el) { el.onclick = function () { jwdEdit(null, el.getAttribute('data-addday')); }; });
+    [].forEach.call(g.querySelectorAll('[data-addday]'), function (el) { el.onclick = function () { jwdHari(el.getAttribute('data-addday')); }; });
   }, { ttl: 8000 });
 }
 function jwdEdit(j, tgl) {
@@ -122,11 +122,133 @@ function jwdEdit(j, tgl) {
   if (j) $('jwDel').onclick = function () { confirmBox('Hapus sesi ini?', function () { CH.write('chRemove', ['Jadwal', j.id], function () { $('chFormModal').classList.remove('open'); render_jwd(); }); }); };
 }
 
+/* ---------- Susun jadwal satu hari sekaligus (v2.9.0) ---------- */
+function jwdHari(tgl) {
+  var w = S.jwd || { jadwal: [], dokterHari: {} }, days = []; for (var i = 0; i < 6; i++) { var t = CH.addDays(CH.wk, i); days.push([t, CH.hariTgl(t)]); }
+  var m = $('chFormModal'); if (!m) { m = document.createElement('div'); m.className = 'modal top'; m.id = 'chFormModal'; document.body.appendChild(m); }
+  var st = { tgl: tgl, hapus: [], n: 0, pk: {} };
+  m.innerHTML = '<div class="modal-box wide"><div class="modal-head"><h5>Susun jadwal satu hari</h5><button class="btn sm icon" type="button" id="hrX">' + ic('x', 14) + '</button></div><div class="modal-body">' +
+    '<div class="row-flex mb-2" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label>Hari</label><select class="input" id="hrTgl">' + CH.opt(days, tgl, null) + '</select></div><button class="btn sm" type="button" id="hrIsi">' + ic('refresh', 14) + ' Isi dari jadwal dokter</button><button class="btn sm" type="button" id="hrTambah">' + ic('plus', 14) + ' Tambah baris</button></div>' +
+    '<div class="tiny muted mb-2">Lengkapi semua sesi dan petugas untuk hari ini, lalu tekan Simpan sekali. Tidak ada yang tersimpan sebelum Simpan ditekan.</div><div id="hrRows"></div><div id="chFormErr" class="alert err hidden mt-2"></div></div>' +
+    '<div class="modal-foot"><button class="btn" type="button" id="hrNo">Batal</button><button class="btn primary" type="button" id="hrSimpan">Simpan hari ini</button></div></div>';
+  m.classList.add('open');
+  var rowsEl = $('hrRows');
+  function tambah(r) {
+    r = r || {}; var k = ++st.n, poliOpts = (S.poli || []).filter(function (p) { return p.status !== 'nonaktif'; }).map(function (p) { return [p.id, p.nama]; });
+    var d = document.createElement('div'); d.className = 'card mb-2'; d.setAttribute('data-hr', k); d.setAttribute('data-id', r.id || ''); d.style.padding = '10px';
+    d.innerHTML = '<div class="grid cols-2" style="gap:8px"><div class="field" style="margin:0"><label>Poli / layanan</label><select class="input" data-f="poli">' + CH.opt(poliOpts, r.id_poli || '', '— pilih —') + '</select></div>' +
+      '<div class="field" style="margin:0"><label>Dokter</label><select class="input" data-f="dok">' + CH.opt(r.id_poli ? CH.dokterDiPoli(r.id_poli) : [], r.nama_dokter || '', r.id_poli ? '— tanpa dokter (tugas) —' : '— pilih poli dulu —') + '</select></div>' +
+      '<div class="field" style="margin:0"><label>Jam mulai</label><input class="input" type="time" data-f="jm" value="' + esc(r.jam_mulai || '') + '"></div><div class="field" style="margin:0"><label>Jam selesai</label><input class="input" type="time" data-f="js" value="' + esc(r.jam_selesai || '') + '"></div></div>' +
+      '<div class="field mt-2" style="margin-bottom:0"><label>Petugas (boleh lebih dari satu)</label><div id="hrPt' + k + '"></div></div>' +
+      '<div class="row-flex mt-2" style="justify-content:flex-end"><button class="btn sm danger" type="button" data-del>' + ic('x', 12) + ' Hapus baris</button></div>';
+    rowsEl.appendChild(d);
+    st.pk[k] = CH.picker('hrPt' + k, (S.petugas || []).map(function (p) { return [p.id, p.panggilan || p.nama]; }), String(r.id_petugas || '').split(',').filter(String), 0);
+    var ps = d.querySelector('[data-f="poli"]'), ds = d.querySelector('[data-f="dok"]');
+    ps.onchange = function () { ds.innerHTML = CH.opt(ps.value ? CH.dokterDiPoli(ps.value) : [], '', ps.value ? '— tanpa dokter (tugas) —' : '— pilih poli dulu —'); };
+    d.querySelector('[data-del]').onclick = function () { var id = d.getAttribute('data-id'); if (id) st.hapus.push(id); delete st.pk[k]; d.remove(); };
+  }
+  function muat(t) {
+    rowsEl.innerHTML = ''; st.hapus = []; st.pk = {}; st.tgl = t;
+    var ada = (w.jadwal || []).filter(function (j) { return j.tanggal === t; }).sort(function (a, b) { return (a.jam_mulai || '').localeCompare(b.jam_mulai || ''); });
+    if (!ada.length) isi(t, true); else ada.forEach(tambah);
+  }
+  function isi(t, diam) {
+    var ada = {}; [].forEach.call(rowsEl.querySelectorAll('[data-hr]'), function (d) { ada[[d.querySelector('[data-f="poli"]').value, d.querySelector('[data-f="dok"]').value, d.querySelector('[data-f="jm"]').value].join('|')] = 1; });
+    var n = 0; ((w.dokterHari || {})[t] || []).forEach(function (x) {
+      if (x.libur) return; var nm = x.pengganti || x.nama_dokter, k = [x.id_poli, nm, x.jam_mulai].join('|'); if (ada[k]) return;
+      tambah({ id_poli: x.id_poli, nama_dokter: nm, jam_mulai: x.jam_mulai, jam_selesai: x.jam_selesai }); n++;
+    });
+    if (!diam) toast(n ? n + ' baris ditambahkan' : 'Tidak ada tambahan', n ? 'Lengkapi petugasnya.' : 'Semua jadwal dokter hari ini sudah ada di daftar.', n ? 'ok' : 'info');
+  }
+  $('hrTgl').onchange = function () { if (rowsEl.children.length && !confirm('Ganti hari? Isian yang belum disimpan akan hilang.')) { this.value = st.tgl; return; } muat(this.value); };
+  $('hrIsi').onclick = function () { isi(st.tgl); }; $('hrTambah').onclick = function () { tambah(); };
+  var tutup = function () { m.classList.remove('open'); }; $('hrX').onclick = tutup; $('hrNo').onclick = tutup;
+  $('hrSimpan').onclick = function () {
+    var rows = [].map.call(rowsEl.querySelectorAll('[data-hr]'), function (d) {
+      var k = d.getAttribute('data-hr'), poli = d.querySelector('[data-f="poli"]').value, nm = d.querySelector('[data-f="dok"]').value, dk = ((S.dokterPoli || {})[poli] || []).filter(function (x) { return x.nama === nm; })[0];
+      return { id: d.getAttribute('data-id'), id_poli: poli, nama_dokter: nm, id_dokter: dk ? dk.id : '', jam_mulai: d.querySelector('[data-f="jm"]').value, jam_selesai: d.querySelector('[data-f="js"]').value, id_petugas: (st.pk[k] ? st.pk[k].get() : []).join(',') };
+    });
+    CH.write('chSimpanHari', [st.tgl, rows, st.hapus], function (r, rr) { toast('Tersimpan', rr.message || ''); tutup(); render_jwd(); }, function (msg) { var e = $('chFormErr'); e.textContent = msg; e.classList.remove('hidden'); }, $('hrSimpan'), 'Menyimpan…');
+  };
+  muat(tgl);
+}
+
+/* ---------- Laporan Harian lengkap + kirim JPG ke grup (v2.9.0) ---------- */
+CH.lh = CH.lh || { tgl: '', data: null };
+function render_lapharian() {
+  var c = CH.lh; if (!c.tgl) c.tgl = todayISO();
+  $('section-lapharian').innerHTML = CH.pageHead('Laporan Harian', 'Semua poli, Poli Exclusive, Vaksin, dan rehab medik pada satu tanggal.') +
+    '<div class="card mb-3"><div class="row-flex" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><button class="btn" id="lhPrev">‹</button><div class="field" style="margin:0"><label>Tanggal</label><input class="input" type="date" id="lhTgl" value="' + c.tgl + '"></div><button class="btn" id="lhNext">›</button><button class="btn" id="lhNow">Hari ini</button><span style="flex:1"></span>' +
+    '<button class="btn primary" id="lhShare">' + ic('send', 14) + ' Kirim JPG ke grup</button><button class="btn" id="lhDl">' + ic('download', 14) + ' Unduh JPG</button></div></div><div id="lhWarn"></div><div class="card" id="lhOut" style="overflow:auto;padding:8px">' + CH.skel() + '</div>';
+  var muat = function () { c.tgl = $('lhTgl').value || todayISO(); $('lhOut').innerHTML = CH.skel(); CH.read('chLapHarian', [c.tgl], function (d) { c.data = d; lhGambar(); }, { ttl: 5000 }); };
+  $('lhTgl').onchange = muat; $('lhPrev').onclick = function () { $('lhTgl').value = CH.addDays($('lhTgl').value, -1); muat(); }; $('lhNext').onclick = function () { $('lhTgl').value = CH.addDays($('lhTgl').value, 1); muat(); }; $('lhNow').onclick = function () { $('lhTgl').value = todayISO(); muat(); };
+  $('lhShare').onclick = function () { lhKirim(true); }; $('lhDl').onclick = function () { lhKirim(false); };
+  muat();
+}
+function lhGambar() {
+  var d = CH.lh.data, el = $('lhOut'); if (!el || !d) return;
+  var w = [];
+  if (!d.px.ada) w.push('Poli Exclusive tidak terbaca (' + d.px.pesan + ') — dianggap 0.'); if (!d.vaksin.ada) w.push('Vaksin tidak terbaca (' + d.vaksin.pesan + ') — dianggap 0.');
+  if (d.belumLapor.length) w.push('Belum ada laporan: ' + d.belumLapor.map(function (x) { return x.poli + ' – ' + x.dokter; }).join('; ') + '.');
+  $('lhWarn').innerHTML = w.length ? '<div class="alert warn mb-3">' + ic('alert') + '<div>' + w.map(esc).join('<br>') + '</div></div>' : '';
+  if (!d.baris.length && !d.px.jumlah && !d.vaksin.jumlah && !d.rehab.total) { el.innerHTML = CH.empty('Belum ada laporan pada ' + CH.fmtTgl(d.tanggal) + '.'); return; }
+  el.innerHTML = '<img alt="Laporan harian" style="max-width:100%;height:auto;display:block;margin:auto" src="' + lhCanvas(d).toDataURL('image/jpeg', .92) + '">';
+}
+function lhCanvas(d) {
+  var scale = 2, cols = [150, 150, 76, 76, 92, 44, 44, 44, 44, 44, 44, 48, 48, 58, 48, 44, 44], W = 0; cols.forEach(function (x) { W += x; });
+  var RH = 26, nRow = d.baris.length + 2, extra = 70 + (d.rehab.perRuangan.length ? 26 : 0);
+  var H = 44 + RH * 2 + nRow * RH + RH + extra, cv = document.createElement('canvas'); cv.width = W * scale; cv.height = H * scale;
+  var g = cv.getContext('2d'); g.scale(scale, scale); g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  var X = [0]; cols.forEach(function (x, i) { X.push(X[i] + x); });
+  var cell = function (i, y, txt, o) {
+    o = o || {}; var x = X[i], w = (o.span ? X[i + o.span] - X[i] : cols[i]);
+    if (o.bg) { g.fillStyle = o.bg; g.fillRect(x, y, w, RH); }
+    g.strokeStyle = '#7f7f7f'; g.lineWidth = .6; g.strokeRect(x + .3, y + .3, w - .6, RH - .6);
+    if (txt === '' || txt == null) return;
+    g.font = (o.bold ? 'bold ' : '') + (o.size || 11) + 'px Arial,sans-serif'; g.fillStyle = o.color || '#111'; g.textAlign = o.left ? 'left' : 'center';
+    var s = String(txt); while (g.measureText(s).width > w - 6 && s.length > 3) s = s.slice(0, -2) + '…';
+    g.fillText(s, o.left ? x + 5 : x + w / 2, y + RH / 2 + .5);
+  };
+  g.fillStyle = '#0b1b2e'; g.fillRect(0, 0, W, 40); g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.textAlign = 'left';
+  g.fillText('LAPORAN HARIAN POLIKLINIK RAWAT JALAN — ' + d.hari.toUpperCase() + ', ' + CH.fmtTgl(d.tanggal).toUpperCase(), 14, 20);
+  g.fillStyle = '#c9a24a'; g.fillRect(0, 40, W, 3);
+  var y = 44, HB = '#dbe5f1';
+  ['LAYANAN / POLI', 'DOKTER', 'JAM PRAKTIK', 'JAM DATANG'].forEach(function (t, i) { cell(i, y, t, { bold: true, size: 9, bg: HB }); }); cell(4, y, 'KETERANGAN', { bold: true, size: 9, bg: HB });
+  ['DAFTAR', 'DATANG', 'BARU', 'LAMA', 'L', 'P', 'TUNAI', 'BPJS', 'ASURANSI', 'R. LUKA', 'PRB', 'ITER'].forEach(function (t, i) { cell(5 + i, y, t, { bold: true, size: 8.5, bg: HB }); });
+  y += RH;
+  var num = function (yy, r, bg, bold) { ['daftar', 'datang', 'baru', 'lama', 'laki', 'perempuan', 'tunai', 'bpjs', 'asuransi', 'rawat_luka', 'prb', 'iter'].forEach(function (k, i) { cell(5 + i, yy, r[k] === undefined || r[k] === null ? '–' : r[k], { bg: bg, bold: bold }); }); };
+  d.baris.forEach(function (r) {
+    var t = r.status === 'Terlambat', ok = r.status === 'Tepat waktu', bg = t ? '#ffc7ce' : (ok ? '#c6efce' : '#f2f2f2'), co = t ? '#9c0006' : (ok ? '#006100' : '#555');
+    cell(0, y, r.nama, { left: true, bold: true, size: 10 }); cell(1, y, r.dokter || '–', { left: true, size: 10 }); cell(2, y, r.praktik ? r.praktik.replace(':', '.') : '–', { bg: '#fff' });
+    cell(3, y, r.datang_jam ? r.datang_jam.replace(':', '.') : '–', { bg: bg, color: co, bold: true });
+    cell(4, y, r.status ? (r.status + (t ? ' +' + r.menit + ' mnt' : '')) : '–', { bg: bg, color: co, bold: true, size: 9.5 }); num(y, r, '#fff'); y += RH;
+  });
+  var spasi = function (nm, jml, ada) { cell(0, y, nm, { left: true, bold: true, size: 10 }); cell(1, y, '–', { left: true }); cell(2, y, '–'); cell(3, y, '–'); cell(4, y, ada ? '' : 'tidak terbaca', { size: 9, color: '#9c0006' }); num(y, { datang: jml }, '#fff'); y += RH; };
+  spasi('Poli Exclusive', d.px.jumlah, d.px.ada); spasi('Vaksin Internasional', d.vaksin.jumlah, d.vaksin.ada);
+  var T = d.total; cell(0, y, 'TOTAL', { bold: true, bg: '#ffe699', span: 5, size: 12 }); num(y, T, '#ffe699', true); y += RH + 8;
+  g.textAlign = 'left'; g.fillStyle = '#111'; g.font = 'bold 12px Arial';
+  g.fillText('Rehab Medik rawat inap: ' + d.rehab.total + ' pasien' + (d.rehab.diisi ? '' : ' (belum diisi)'), 6, y + 8);
+  if (d.rehab.perRuangan.length) { g.font = '11px Arial'; g.fillStyle = '#333'; g.fillText(d.rehab.perRuangan.map(function (r) { return r.ruangan + ' ' + r.jumlah; }).join('  •  '), 6, y + 28); y += 26; }
+  g.font = 'bold 13px Arial'; g.fillStyle = '#0b1b2e'; g.fillText('TOTAL PASIEN (rawat jalan + exclusive + vaksin + rehab): ' + d.totalSemua, 6, y + 32);
+  g.fillStyle = '#666'; g.font = '10px Arial'; g.fillText('Hijau = tepat waktu • Merah = terlambat (toleransi ' + d.toleransi + ' menit, hanya poli spesialis) • Poli Exclusive & Vaksin: jumlah pasien saja', 6, H - 10);
+  return cv;
+}
+function lhKirim(bagikan) {
+  var c = CH.lh; if (!c.data) return;
+  var cv = lhCanvas(c.data), nm = 'Laporan_Harian_' + c.tgl + '.jpg';
+  cv.toBlob(function (bl) {
+    var file = new File([bl], nm, { type: 'image/jpeg' });
+    if (bagikan && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Laporan Harian ' + CH.fmtTgl(c.tgl) }).catch(function () { }); return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = nm; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+    if (bagikan) toast('Gambar diunduh', 'Perangkat ini tidak bisa membagikan langsung; kirim gambar yang baru diunduh ke grup.', 'info');
+  }, 'image/jpeg', .92);
+}
+
 /* ---------- Ketepatan jam praktik dokter (kehadiran petugas memakai absensi rumah sakit, tidak dicatat di sini) ---------- */
 function render_hadir() {
   CH.ref(function () {
     var box = $('section-hadir');
-    box.innerHTML = CH.pageHead('Ketepatan Dokter', 'Ketepatan jam praktik dokter dihitung dari laporan harian (toleransi ' + (S.toleransi || 30) + ' menit).') +
+    box.innerHTML = CH.pageHead('Ketepatan Dokter', 'Ketepatan jam praktik dokter spesialis dihitung dari laporan harian (layanan non-spesialis tidak dihitung; toleransi ' + (S.toleransi || 60) + ' menit).') +
       '<div class="card"><div class="row-flex between mb-2"><h6>Ketepatan jam praktik dokter</h6><div class="row-flex" style="gap:8px"><input class="input" type="date" id="ktDari"><input class="input" type="date" id="ktSampai"><button class="btn sm" id="ktGo">Tampilkan</button></div></div><div id="ktBody"></div></div>';
     var t = todayISO(); $('ktDari').value = t.substring(0, 8) + '01'; $('ktSampai').value = t; $('ktGo').onclick = ktLoad; ktLoad();
   });
@@ -343,12 +465,15 @@ function render_pengaturan() {
     var link = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'index.html?s=' + p.kodeStaf;
     $('stBody').innerHTML = '<div class="card mb-3"><h6 class="mb-2">Tautan staf (tanpa login)</h6><p class="small muted mb-2">Bagikan tautan ini ke grup WhatsApp staf. Siapa pun yang memegang tautan dapat membuat dokumen dan mengisi laporan, tetapi tidak dapat melihat data pasien atau arsip. Ganti kode bila tautan bocor.</p>' +
       '<div class="row-flex" style="flex-wrap:nowrap"><input class="input" id="stLink" readonly value="' + esc(link) + '"><button class="btn sm" id="stCopy">' + ic('copy', 13) + ' Salin</button><button class="btn sm danger" id="stNew">Ganti kode</button></div></div>' +
+      '<div class="card mb-3"><h6 class="mb-2">PIN staf ' + (p.pinStafAda ? CH.badge('Sudah dibuat', 'b-green') : CH.badge('Belum dibuat', 'b-gold')) + '</h6><p class="small muted mb-2">Satu PIN untuk semua staf saat menerbitkan Surat Istirahat, Ijin Cuti Dokter, dan Ijin Perubahan Jadwal. Staf tidak perlu memilih nama. Bukan kata sandi login.</p>' +
+      '<div class="row-flex" style="flex-wrap:nowrap"><input class="input" id="stPin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="PIN baru (4–8 angka)"><button class="btn sm primary" id="stPinSave">Simpan PIN</button></div></div>' +
       '<div class="card mb-3"><h6 class="mb-2">Aturan</h6><div class="grid cols-2"><div class="field"><label>Toleransi keterlambatan dokter (menit)</label><input class="input" type="number" id="stTol" min="0" max="240" value="' + esc(p.toleransiTerlambat) + '"></div>' +
       '<div class="field"><label>Pejabat penilai (untuk IKI)</label><input class="input" id="stPen" value="' + esc(p.pejabatPenilai) + '"></div>' +
       '<div class="field"><label>Lama penyimpanan data pasien (hari, opsional)</label><input class="input" id="stSim" inputmode="numeric" value="' + esc(p.masaSimpanHari) + '"><div class="tiny muted mt-1">Belum ada penghapusan otomatis; angka ini dicatat sebagai ketentuan. Putuskan bersama manajemen/TI.</div></div></div>' +
       '<div class="row-flex mt-2"><button class="btn primary" id="stSave">Simpan</button></div></div>' +
       '<div class="card mb-3"><h6 class="mb-2">Sambungan</h6><div class="small">Poli Exclusive: ' + CH.badge('Dibaca langsung dari Spreadsheet Poli Exclusive', 'b-green') + '</div><div class="small mt-1">WhatsApp (Fonnte): ' + (p.tokenFonnteAda ? CH.badge('Token ada di server', 'b-green') : CH.badge('Token belum diisi', 'b-gold')) + '</div></div>' +
       '<div class="card"><h6 class="mb-2">Log aktivitas terbaru</h6><div id="stLog">' + CH.skel() + '</div></div>';
+    $('stPinSave').onclick = function () { var v = $('stPin').value.trim(); if (!/^\d{4,8}$/.test(v)) { toast('PIN tidak valid', 'PIN terdiri dari 4–8 angka.', 'err'); return; } CH.write('chSetPinStaf', [v], function () { toast('Tersimpan', 'PIN staf diperbarui. Bagikan ke staf.'); render_pengaturan(); }, null, $('stPinSave')); };
     $('stCopy').onclick = function () { $('stLink').select(); try { document.execCommand('copy'); toast('Tersalin', 'Tautan staf disalin.'); } catch (e) { /* abaikan */ } };
     $('stNew').onclick = function () { confirmBox('Ganti kode? Tautan lama langsung tidak berlaku dan semua staf perlu tautan baru.', function () { CH.write('chGantiKodeStaf', [], function () { toast('Kode diganti', 'Bagikan tautan yang baru.'); render_pengaturan(); }); }); };
     $('stSave').onclick = function () { CH.write('chSavePengaturan', [{ toleransiTerlambat: $('stTol').value, pejabatPenilai: $('stPen').value, masaSimpanHari: $('stSim').value }], function () { toast('Tersimpan', 'Pengaturan diperbarui.'); }, null, $('stSave')); };

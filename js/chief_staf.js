@@ -135,9 +135,8 @@ function render_lapor() {
       '<div class="field"><label>Tanggal</label><input class="input" type="date" id="lpTgl" value="' + today + '" max="' + today + '"></div>' +
       '<div class="field"><label>Poli / layanan</label><select class="input" id="lpPoli">' + CH.opt(poliList.map(function (p) { return [p.id, p.nama]; }), '', '— pilih —') + '</select></div>' +
       '<div class="field"><label>Dokter</label><select class="input" id="lpDok"></select><div class="tiny muted mt-1" id="lpJam"></div></div>' +
-      '<div class="field"><label>Asisten / perawat (boleh lebih dari satu)</label><div id="lpPt" class="row-flex" style="flex-wrap:wrap;gap:6px 14px">' +
-      (S.petugas || []).map(function (p) { return '<label class="check"><input type="checkbox" value="' + esc(p.id) + '"' + (p.id === who ? ' checked' : '') + '> ' + esc(p.panggilan || p.nama) + '</label>'; }).join('') + '</div>' +
-      '<input class="input mt-1" id="lpPtLain" maxlength="80" placeholder="' + ((S.petugas || []).length ? 'Nama lain (bila tidak ada di daftar); pisahkan dengan koma' : 'Ketik nama asisten / perawat; pisahkan dengan koma bila lebih dari satu') + '" autocomplete="off">' +
+      '<div class="field"><label>Asisten / perawat (maksimal 2)</label><div id="lpPt"></div>' +
+      '<input class="input mt-1" id="lpPtLain" maxlength="80" placeholder="' + ((S.petugas || []).length ? 'Nama lain bila tidak ada di daftar (dihitung dalam batas 2)' : 'Ketik nama asisten / perawat; pisahkan dengan koma') + '" autocomplete="off">' +
       ((S.petugas || []).length ? '' : '<div class="tiny muted mt-1">Daftar petugas belum diisi Kepala Poli, jadi nama diketik manual.</div>') + '</div>' +
       '<div class="field"><label>Jam mulai praktik</label><input class="input" type="time" id="lpMulai"></div>' +
       '<div class="field"><label>Jam selesai</label><input class="input" type="time" id="lpSelesai"></div></div></form>' +
@@ -151,6 +150,7 @@ function render_lapor() {
       '<div class="field mt-2"><label>Catatan (opsional)</label><input class="input" id="lpCat" maxlength="300"></div>' +
       '<div class="row-flex mt-3"><button class="btn primary" type="button" id="lpKirim">' + ic('send', 16) + ' Periksa &amp; kirim</button></div></div>';
     S.lap = { asu: [{ jenis: '', jumlah: '' }] };
+    S.lapPt = CH.picker('lpPt', (S.petugas || []).map(function (p) { return [p.id, p.panggilan || p.nama]; }), who ? [who] : [], 2);
     lapAsu(); lapDokter(); lapHitung();
     $('lpPoli').onchange = lapDokter; $('lpTgl').onchange = lapDokter; $('lpDok').onchange = lapJam;
     $('lpAsuAdd').onclick = function () { lapAsuRead(); S.lap.asu.push({ jenis: '', jumlah: '' }); lapAsu(); };
@@ -181,7 +181,7 @@ function lapJam() {
   var v = $('lpDok').value.split('|'), poli = $('lpPoli').value, tgl = $('lpTgl').value; $('lpJam').textContent = '';
   if (!v[0] && !v[1] || !poli) return;
   call('stafJamLayanan', [tgl, poli, v[0], v[1] || ''], function (d) {
-    if (!d || !d.jam) { $('lpJam').textContent = 'Jadwal praktik dokter ini belum tercatat — keterlambatan tidak dihitung.'; return; }
+    if (!d || !d.jam) { $('lpJam').textContent = 'Jadwal praktik belum tercatat atau ini bukan poli spesialis — keterlambatan tidak dihitung.'; return; }
     $('lpJam').textContent = 'Jadwal praktik: ' + d.jam + ' • toleransi ' + d.toleransi + ' menit';
     if (!$('lpMulai').value) $('lpMulai').value = d.jam;
   });
@@ -200,7 +200,8 @@ function lapHitung() {
 }
 function lapKirim() {
   lapAsuRead();
-  var dv = $('lpDok').value.split('|'), pt = [].filter.call($('lpPt').querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; }).concat(($('lpPtLain').value || '').split(',').map(function (n) { return n.replace(/\s+/g, ' ').trim(); }).filter(function (n) { return n.length >= 2; }).map(function (n) { return 'x:' + n; }));
+  var dv = $('lpDok').value.split('|'), pt = (S.lapPt ? S.lapPt.get() : []).concat(($('lpPtLain').value || '').split(',').map(function (n) { return n.replace(/\s+/g, ' ').trim(); }).filter(function (n) { return n.length >= 2; }).map(function (n) { return 'x:' + n; }));
+  if (pt.length > 2) { toast('Asisten maksimal 2 orang', 'Kurangi pilihan asisten.', 'warn'); return; }
   var asu = S.lap.asu.filter(function (a) { return String(a.jenis).trim(); }).map(function (a) { return { jenis: a.jenis.trim(), jumlah: Math.round(Number(a.jumlah) || 0) }; });
   var f = { tanggal: $('lpTgl').value, id_poli: $('lpPoli').value, id_dokter: dv[0] || '', nama_dokter: dv[1] || '', id_petugas: pt.join(','), jam_mulai: $('lpMulai').value, jam_selesai: $('lpSelesai').value, catatan: $('lpCat').value.trim(), asuransi: asu };
   ['daftar', 'datang', 'baru', 'laki', 'tunai', 'rawat_luka', 'prb', 'iter'].forEach(function (k) { var v = lapNum(k); f[k] = isNaN(v) ? (k === 'daftar' || k === 'datang' || k === 'baru' || k === 'rawat_luka' ? '' : 0) : v; });

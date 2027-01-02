@@ -767,7 +767,7 @@ var SDR_URL = {
 };
 if (window.SDR_URL_OVERRIDE) SDR_URL = window.SDR_URL_OVERRIDE;   // hanya untuk pengujian
 var SDR_BLN = { JAN: 'Januari', FEB: 'Februari', MAR: 'Maret', APR: 'April', MEI: 'Mei', JUN: 'Juni', JUL: 'Juli', AGU: 'Agustus', AGT: 'Agustus', SEP: 'September', OKT: 'Oktober', NOV: 'November', DES: 'Desember',
-  JANUARI: 'Januari', FEBRUARI: 'Februari', MARET: 'Maret', JUNI: 'Juni', JULI: 'Juli', AGUSTUS: 'Agustus', SEPTEMBER: 'September', OKTOBER: 'Oktober', NOVEMBER: 'November', DESEMBER: 'Desember' };
+  APRIL: 'April', PEB: 'Februari', PEBRUARI: 'Februari', AGUST: 'Agustus', SEPT: 'September', NOP: 'November', NOPEMBER: 'November', DESEMBER: 'Desember', JANUARI: 'Januari', FEBRUARI: 'Februari', MARET: 'Maret', JUNI: 'Juni', JULI: 'Juli', AGUSTUS: 'Agustus', SEPTEMBER: 'September', OKTOBER: 'Oktober', NOVEMBER: 'November', DESEMBER: 'Desember' };
 
 function sdrLoadScript(urls) {
   return new Promise(function (ok, no) {
@@ -817,28 +817,171 @@ function sdrPageLines(page) {
   });
 }
 function sdrTgl(s) {
-  var m = /(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/.exec(String(s || '')); if (!m) return String(s || '').trim();
-  var b = SDR_BLN[m[2].toUpperCase()] || m[2];
-  return parseInt(m[1], 10) + ' ' + b + ' ' + m[3];
+  s = String(s || '');
+  var m = /(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{4})/.exec(s);
+  if (m) { var b = SDR_BLN[m[2].toUpperCase()] || m[2]; return parseInt(m[1], 10) + ' ' + b + ' ' + m[3]; }
+  m = /(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/.exec(s);
+  if (m) { var nm = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][parseInt(m[2], 10) - 1]; if (nm) return parseInt(m[1], 10) + ' ' + nm + ' ' + m[3]; }
+  return s.trim();
 }
-/** Ambil data surat dari teks PDF Zicare "SURAT KETERANGAN SAKIT". */
+/** Ambil data surat dari teks PDF Zicare "SURAT KETERANGAN SAKIT". Tahan variasi tata letak (label & nilai terpisah baris, singkatan bulan, 1 hari, diagnosa banyak baris). */
 function sdrParse(lines) {
-  var T = lines.join('\n');
-  var g = function (re) { var m = re.exec(T); return m ? m[1].replace(/\s+/g, ' ').trim() : ''; };
+  var T = lines.join('\n'), TT = T.replace(/[ \t]+/g, ' ');
+  var g = function (re) { var m = re.exec(TT); return m ? m[1].replace(/\s+/g, ' ').trim() : ''; };
   var o = {};
-  o.NoSurat = g(/SURAT\s+KETERANGAN\s+SAKIT\s*\(\s*([\d.]+)\s*\)/i);
-  o.NoRM = g(/NO\.?\s*RM\s*:?\s*(\d+)/i);
-  o.TglLahir = g(/TANGGAL\s+LAHIR\s*:?\s*(\d{2}-\d{2}-\d{4})/i);
-  o.JK = g(/JENIS\s+KELAMIN\s*:?\s*(LAKI-LAKI|PEREMPUAN)/i);
-  o.Umur = g(/^UMUR\s*:\s*(\d+)\s*TAHUN/im) || g(/UMUR\s*:\s*(\d+)\s*TH/i);
+  o.NoSurat = g(/SURAT\s+KETERANGAN\s+SAKIT\s*\(\s*([\w.\-\/]+)\s*\)/i);
+  o.NoRM = g(/NO\.?\s*RM\s*:?\s*(\d+)/i) || g(/\bRM\s*:?\s*(\d{5,})/i);
+  o.TglLahir = g(/TANGGAL\s+LAHIR\s*:?\s*(\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i);
+  if (!o.TglLahir) { var tl = g(/TEMPAT\s*\/\s*TGL\.?\s*LAHIR\s*:?\s*[^\n]*?(\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i); o.TglLahir = tl; }
+  o.TglLahir = o.TglLahir.replace(/[\/.]/g, '-').replace(/^(\d)-/, '0$1-').replace(/-(\d)-/, '-0$1-');
+  o.JK = g(/JENIS\s+KELAMIN\s*:?\s*(LAKI\s*-?\s*LAKI|PEREMPUAN)/i).replace(/\s+/g, '').toUpperCase().replace('LAKI-LAKI', 'LAKI-LAKI').replace(/^LAKILAKI$/, 'LAKI-LAKI');
+  o.Umur = g(/^UMUR\s*:\s*(\d+)\s*TAHUN/im) || g(/UMUR\s*:\s*(\d+)\s*(?:TH|TAHUN)/i) || g(/UMUR\s*:\s*(\d+)/i);
   o.Nama = g(/^NAMA\s*:\s*(.+)$/im);
   o.Alamat = g(/^ALAMAT\s*:\s*:?\s*(.+)$/im);
-  o.Dokter = g(/DIBAWAH\s+INI\s+([\s\S]+?)\s+MENERANGKAN/i);
-  var m = /ISTIRAHAT\s+DIRUMAH\s+SELAMA\s+(\d+)\s+HARI\s*,?\s*TANGGAL\s+(\d{1,2}\s+[A-Za-z]+\s+\d{4})\s+S\s*\/\s*D\s+(\d{1,2}\s+[A-Za-z]+\s+\d{4})/i.exec(T);
-  if (m) { o.LamaHari = m[1]; o.TglMulai = sdrTgl(m[2]); o.TglSelesai = sdrTgl(m[3]); } else { o.LamaHari = ''; o.TglMulai = ''; o.TglSelesai = ''; }
-  o.Diagnosa = g(/KETERANGAN\s+SAKIT\s*:\s*\n([\s\S]*?)\n\s*DEMIKIAN/i);
-  o.TglSurat = sdrTgl(g(/MOJOKERTO\s*,\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4})/i));
+  o.Dokter = g(/DIBAWAH\s+INI\s+([\s\S]+?)\s+MENERANGKAN/i) || g(/DOKTER\s+PENANGGUNG\s*JAWAB\s*,?\s*\n\s*([^\n]+)/i);
+  var D = '(\\d{1,2}\\s+[A-Za-z]+\\.?\\s+\\d{4}|\\d{1,2}[-\\/.]\\d{1,2}[-\\/.]\\d{4})';
+  var m = new RegExp('ISTIRAHAT\\s+DI\\s*RUMAH\\s+SELAMA\\s+(\\d+)\\s+HARI\\s*,?\\s*TANGGAL\\s+' + D + '(?:\\s*(?:S\\s*\\/\\s*D|SD|S\\.D\\.?|SAMPAI(?:\\s+DENGAN)?|-)\\s*' + D + ')?', 'i').exec(TT);
+  if (m) { o.LamaHari = m[1]; o.TglMulai = sdrTgl(m[2]); o.TglSelesai = sdrTgl(m[3] || m[2]); } else { o.LamaHari = ''; o.TglMulai = ''; o.TglSelesai = ''; }
+  o.Diagnosa = g(/KETERANGAN\s+SAKIT\s*:\s*\n([\s\S]*?)\n\s*DEMIKIAN/i) || g(/KETERANGAN\s+SAKIT\s*:\s*([^\n]+(?:\n(?!\s*DEMIKIAN)[^\n]+)*)/i);
+  o.TglSurat = sdrTgl(g(/MOJOKERTO\s*,\s*(\d{1,2}\s+[A-Za-z]+\.?\s+\d{4}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4})/i));
+  // tambahan untuk menyusun ulang tata letak baku (tidak ditampilkan di formulir)
+  o.UmurLengkap = g(/UMUR\s*:\s*([0-9]+\s*TH(?:\s*[0-9]+\s*BL)?(?:\s*[0-9]+\s*HR)?)/i).replace(/\s+/g, ' ') || g(/UMUR\s*:\s*([0-9]+\s*TH[^\n]*?)\s+TANGGAL/i);
+  o.TempatLahir = g(/TEMPAT\s*\/\s*TGL\.?\s*LAHIR\s*:\s*([^\n]*?)\s+\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}/i);
+  o.OlahragaHari = g(/DILARANG\s+OLAHRAGA\s+SELAMA\s+(\d+)\s+HARI/i);
   return o;
+}
+
+/* ----- Normalisasi PDF: ukuran & tata letak baku (A5 landscape, sama dengan contoh resmi dari Zicare) ----- */
+var SDR_K = 0.705, SDR_W = 594.96, SDR_H = 420;
+function sdrSafe(t) { return String(t == null ? '' : t).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/[^\x20-\x7e\xa0-\xff]/g, '?'); }
+/** Ambil gambar tanda tangan dokter dari PDF asli (gambar terbesar di luar pita hijau kanan). Mengembalikan data PNG atau null. */
+function sdrExtractSig(page) {
+  var OPS = window.pdfjsLib.OPS, W = page.view[2] - page.view[0];
+  return page.getOperatorList().then(function (ol) {
+    var st = [], m = [1, 0, 0, 1, 0, 0], found = [];
+    var mul = function (a, b) { return [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]]; };
+    for (var i = 0; i < ol.fnArray.length; i++) {
+      var fn = ol.fnArray[i], ar = ol.argsArray[i];
+      if (fn === OPS.save) st.push(m.slice());
+      else if (fn === OPS.restore) m = st.pop() || [1, 0, 0, 1, 0, 0];
+      else if (fn === OPS.transform) m = mul(ar, m);
+      else if (fn === OPS.paintImageXObject) {
+        var cx = m[4] + (m[0] + m[2]) / 2 - page.view[0], area = Math.abs(m[0] * m[3] - m[1] * m[2]);
+        if (cx < W * 0.84 && area > 200) found.push({ name: ar[0], area: area });
+      }
+    }
+    found.sort(function (a, b) { return b.area - a.area; });
+    if (!found.length) return null;
+    return new Promise(function (ok) {
+      var done = false, t = setTimeout(function () { if (!done) { done = true; ok(null); } }, 4000);
+      page.objs.get(found[0].name, function (img) {
+        if (done) return; done = true; clearTimeout(t);
+        try {
+          if (!img) return ok(null);
+          var c = document.createElement('canvas'), g;
+          if (img.bitmap) { c.width = img.bitmap.width; c.height = img.bitmap.height; g = c.getContext('2d'); g.drawImage(img.bitmap, 0, 0); }
+          else {
+            var w = img.width, h = img.height, px = w * h, src = img.data, rgba = new Uint8ClampedArray(px * 4), j;
+            if (img.kind === 3) rgba.set(src.subarray(0, px * 4));
+            else if (img.kind === 2) for (j = 0; j < px; j++) { rgba[j * 4] = src[j * 3]; rgba[j * 4 + 1] = src[j * 3 + 1]; rgba[j * 4 + 2] = src[j * 3 + 2]; rgba[j * 4 + 3] = 255; }
+            else if (img.kind === 1) for (j = 0; j < px; j++) { var bit = (src[(j >> 3)] >> (7 - (j & 7))) & 1; rgba[j * 4] = rgba[j * 4 + 1] = rgba[j * 4 + 2] = bit ? 255 : 0; rgba[j * 4 + 3] = 255; }
+            else return ok(null);
+            c.width = w; c.height = h; g = c.getContext('2d'); g.putImageData(new ImageData(rgba, w, h), 0, 0);
+          }
+          ok({ url: c.toDataURL('image/png'), w: c.width, h: c.height });
+        } catch (e) { ok(null); }
+      });
+    });
+  }).catch(function () { return null; });
+}
+/** Susun halaman baku (A5 landscape) dari data surat. extra = {UmurLengkap, TempatLahir, OlahragaHari}; sig = hasil sdrExtractSig. */
+function sdrBuildPdf(f, extra, sig) {
+  var PL = window.PDFLib, k = SDR_K, H = SDR_H;
+  extra = extra || {};
+  return PL.PDFDocument.create().then(function (doc) {
+    return Promise.all([doc.embedFont(PL.StandardFonts.Helvetica), doc.embedFont(PL.StandardFonts.HelveticaBold), doc.embedPng(Uint8Array.from(atob(SDR_LOGO_B64), function (c) { return c.charCodeAt(0); })),
+      sig ? doc.embedPng(Uint8Array.from(atob(sig.url.split(',')[1]), function (c) { return c.charCodeAt(0); })) : null]).then(function (r) {
+      var R = r[0], B = r[1], logo = r[2], sigImg = r[3], page = doc.addPage([SDR_W, SDR_H]);
+      var col = function (v) { return PL.rgb(v, v, v); }, ink = col(.2), gray = col(.8);
+      var Y = function (y) { return H - y * k; };
+      var rect = function (x, y, w, h, c) { page.drawRectangle({ x: x * k, y: Y(y + h), width: w * k, height: h * k, color: c, borderWidth: 0 }); };
+      var wd = function (t, sz, fnt) { return fnt.widthOfTextAtSize(t, sz * k) / k; };
+      var tx = function (t, x, y, sz, fnt, c, rot) {
+        t = sdrSafe(t); if (!t) return 0;
+        var o = { x: x * k, y: Y(y), size: sz * k, font: fnt, color: c || ink }; if (rot) o.rotate = PL.degrees(rot);
+        page.drawText(t, o); return wd(t, sz, fnt);
+      };
+      var fit = function (t, maxW, sz, fnt, min) { while (sz > (min || 9) && wd(sdrSafe(t), sz, fnt) > maxW) sz -= .5; return sz; };
+      var up = function (v) { return sdrSafe(String(v || '').toUpperCase()); };
+      // garis pemisah
+      [91, 250, 323, 378].forEach(function (y) { rect(0, y, 745, 1, gray); });
+      // judul & nama
+      var w1 = tx('SURAT KETERANGAN SAKIT (', 20, 30, 18, B), no = up(f.NoSurat);
+      tx(no, 20 + w1, 30, 18, B); tx(no, 20 + w1 + .5, 30, 18, B);
+      var w2 = wd(no, 18, B); tx(')', 20 + w1 + w2 + .5, 30, 18, B);
+      var nm = up(f.Nama); tx(nm, 20, 61, fit(nm, 715, 28, B, 14), B, ink);
+      // baris identitas
+      var sp = function (lbl, lx, val, vx) { tx(lbl, lx, 86, 12, R); tx(up(val), vx, 86, 12, B); };
+      sp('NO. RM:', 20, f.NoRM, 70); sp('JENIS KELAMIN:', 151.875, f.JK, 248.58); sp('UMUR:', 371.34, extra.UmurLengkap || (f.Umur ? f.Umur + ' TAHUN' : ''), 414.02); sp('TANGGAL LAHIR:', 538.81, f.TglLahir, 640.17);
+      // kalimat dokter
+      var t1 = 'YANG BERTANDA TANGAN DIBAWAH INI ', t2 = up(f.Dokter), t3 = ' MENERANGKAN BAHWA :', fs = 16;
+      while (fs > 10 && 20 + (wd(t1, fs, R) + wd(t2, fs, B)) * 1.03 + wd(t3, fs, R) * 1.03 > 735) fs -= .5;
+      var xx = 20; xx += tx(t1, xx, 113, fs, R) * 1.03; xx += tx(t2, xx, 113, fs, B) * 1.03; tx(t3, xx, 113, fs, R);
+      // tabel data
+      var row = function (lbl, val, y) { tx(lbl, 22, y, 16, R); tx(':', 180.09, y, 16, R); var v = up(val); tx(v, 188.55, y, fit(v, 545, 16, B, 10), B); };
+      row('NAMA', f.Nama, 139); row('TEMPAT/TGL. LAHIR', ((extra.TempatLahir ? extra.TempatLahir + ' ' : '') + (f.TglLahir || '')).trim(), 163);
+      row('UMUR', f.Umur ? f.Umur + ' TAHUN' : '', 187); row('JENIS KELAMIN', f.JK, 211); row('ALAMAT :', f.Alamat, 235);
+      // kondisi
+      tx('BERDASARKAN KONDISI KESEHATANNYA, YANG BERSANGKUTAN DIANJURKAN :', 20, 272, 16, R);
+      var box = function (y0) {
+        var o = y0 - 11.5, d = 'M 24.5 ' + o + ' L 31.5 ' + o + ' Q 35.5 ' + o + ' 35.5 ' + (o + 4) + ' L 35.5 ' + (o + 11) + ' Q 35.5 ' + (o + 15) + ' 31.5 ' + (o + 15) + ' L 24.5 ' + (o + 15) + ' Q 20.5 ' + (o + 15) + ' 20.5 ' + (o + 11) + ' L 20.5 ' + (o + 4) + ' Q 20.5 ' + o + ' 24.5 ' + o + ' Z';
+        page.drawSvgPath(d, { x: 0, y: H, scale: k, borderColor: PL.rgb(0, 0, 0), borderWidth: 1.2, color: undefined });
+        var T = function (px, py) { return (0.70711 * (px - py) + 29.06).toFixed(2) + ' ' + (0.70711 * (px + py) + y0 - 293 + 282.2).toFixed(2); };
+        [[0, 7, 6, 2], [4, 0, 2, 9]].forEach(function (q) { var x = q[0], y = q[1], w = q[2], h = q[3]; page.drawSvgPath('M ' + T(x, y) + ' L ' + T(x + w, y) + ' L ' + T(x + w, y + h) + ' L ' + T(x, y + h) + ' Z', { x: 0, y: H, scale: k, color: PL.rgb(0, 0, 0), borderWidth: 0 }); });
+      };
+      var yy = 293;
+      if (f.LamaHari || f.TglMulai) {
+        box(yy); tx('ISTIRAHAT DIRUMAH SELAMA ' + f.LamaHari + ' HARI, TANGGAL ' + up(sdrTglPendek(f.TglMulai)) + ' S/D ' + up(sdrTglPendek(f.TglSelesai)), 40, yy, 14, B); yy += 20;
+      }
+      if (extra.OlahragaHari !== '' && extra.OlahragaHari != null) { box(yy); tx('DILARANG OLAHRAGA SELAMA ' + extra.OlahragaHari + ' HARI, KECUALI KEGIATAN RINGAN.', 40, yy, 14, B); }
+      // keterangan sakit
+      tx('KETERANGAN SAKIT :', 20, 345, 16, R);
+      var dg = up(f.Diagnosa), dsz = fit(dg, 705, 16, B, 10);
+      if (wd(dg, dsz, B) <= 705) tx(dg, 20, 367, dsz, B);
+      else {
+        var ws = dg.split(/\s+/), l1 = '', l2 = '', i;
+        for (i = 0; i < ws.length; i++) { var c1 = (l1 ? l1 + ' ' : '') + ws[i]; if (wd(c1, 10, B) <= 705 && !l2) l1 = c1; else l2 = (l2 ? l2 + ' ' : '') + ws[i]; }
+        while (l2.length > 3 && wd(l2, 10, B) > 705) l2 = l2.slice(0, -2) + '…';
+        tx(l1, 20, 357, 10, B); tx(l2, 20, 369, 10, B);
+      }
+      // penutup
+      rect(10, 382, 730, 4, gray);
+      tx('DEMIKIAN SURAT KETERANGAN INI DIBUAT UNTUK DAPAT DIGUNAKAN SEBAGAIMANA MESTINYA, MENGINGAT SUMPAH', 30, 401, 11, R);
+      tx('JABATAN SAYA.', 30, 413, 11, R);
+      tx('MOJOKERTO, ' + up(String(f.TglSurat || '').replace(/^(\d)\s/, '0$1 ')), 533.3, 456, 12, R); tx('DOKTER PENANGGUNGJAWAB,', 534.55, 472, 12, R);
+      if (sigImg) {
+        var bw = 150, bh = 75, sc = Math.min(bw / sig.w, bh / sig.h), dw = sig.w * sc, dh = sig.h * sc;
+        page.drawImage(sigImg, { x: (626.5 - dw / 2) * k, y: Y(555), width: dw * k, height: dh * k });
+      }
+      rect(533, 571, 187, 1, gray);
+      var dn = up(f.Dokter), dsz2 = fit(dn, 185, 12, B, 8); tx(dn, 626.5 - wd(dn, dsz2, B) / 2, 568, dsz2, B);
+      // pita hijau kanan
+      rect(745, 0, 100, 596, PL.rgb(0, .6, .4)); rect(745, 0, 100, 100, col(.949));
+      page.drawImage(logo, { x: 755 * k, y: Y(90), width: 80 * k, height: 80 * k });
+      var wh = PL.rgb(1, 1, 1);
+      tx('RS ISLAM SAKINAH', 799, 120, 20, B, wh, -90);
+      tx('JL. RA BASUNI NO.12, KEC. SOOKO, KAB. MOJOKERTO', 778, 120, 12, B, wh, -90);
+      tx('PHONE. 62321922 MOJOKERTO', 764, 120, 12, B, wh, -90);
+      doc.setTitle('Surat Keterangan Sakit'); doc.setProducer('Ambulatory Dept');
+      return doc.save({ useObjectStreams: false });
+    });
+  });
+}
+/** "13 Agustus 2026" → "13 AGT 2026" seperti cetakan Zicare. */
+function sdrTglPendek(s) {
+  var m = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/.exec(String(s || '').trim()); if (!m) return String(s || '');
+  var P = { januari: 'JAN', februari: 'FEB', maret: 'MAR', april: 'APR', mei: 'MEI', juni: 'JUN', juli: 'JUL', agustus: 'AGT', september: 'SEP', oktober: 'OKT', november: 'NOV', desember: 'DES' };
+  return m[1] + ' ' + (P[m[2].toLowerCase()] || m[2].toUpperCase()) + ' ' + m[3];
 }
 var SDR_FIELDS = [
   ['Nama', 'Nama pasien', 1], ['NoRM', 'No. RM', 1], ['TglLahir', 'Tanggal lahir'], ['JK', 'Jenis kelamin'], ['Umur', 'Umur (tahun)'],
@@ -913,7 +1056,9 @@ function sdrBindDrag() {
 }
 function sdrStampPdf() {
   var s = S.sdr, PL = window.PDFLib, L = sdrLayout(s.size), mat = s.mat;
-  return PL.PDFDocument.load(s.bytes.slice(0)).then(function (doc) {
+  var src = Promise.resolve(s.bytes);
+  if (s.norm && document.querySelector('[data-sdr]')) src = sdrBuildPdf(sdrCollect(), s.extra, s.sig).catch(function () { return s.bytes; });   // data yang diperbaiki petugas ikut masuk
+  return src.then(function (bytes) { return PL.PDFDocument.load(bytes.slice(0)); }).then(function (doc) {
     return Promise.resolve().then(function () {
       return Promise.resolve().then(function () {
         var page = doc.getPage(0), cb = page.getCropBox ? page.getCropBox() : page.getMediaBox();
@@ -982,8 +1127,18 @@ function sdrPick(file) {
       var p = s.parsed;
       if (!p.Nama && !p.NoRM) throw new Error('Teks surat tidak terbaca. Pastikan ini PDF "Surat Keterangan Sakit" langsung dari Zicare (bukan hasil foto/scan).');
       s.form = p; s.form.NoWA = sdrHp08(wa);
+      s.extra = { UmurLengkap: p.UmurLengkap, TempatLahir: p.TempatLahir, OlahragaHari: p.OlahragaHari }; s.norm = false;
+      return sdrExtractSig(s.page).then(function (sig) {
+        s.sig = sig;
+        return sdrBuildPdf(p, s.extra, sig).then(function (nb) {
+          return window.pdfjsLib.getDocument({ data: nb.slice(0) }).promise.then(function (pdf2) {
+            return pdf2.getPage(1).then(function (pg2) { return sdrPageLines(pg2).then(function () { s.origBytes = s.bytes; s.bytes = nb; s.page = pg2; s.norm = true; }); });
+          });
+        });
+      }).catch(function () { s.norm = false; /* gagal menyusun ulang: pakai PDF asli */ if (s.origBytes) s.bytes = s.origBytes; return sdrPageLines(s.page); }).then(function () {
       return new Promise(function (ok, no) {
         call('sdrNewCode', [p.NoSurat || ''], function (d) { ok(d); }, function (m) { no(new Error(m)); });
+      });
       });
     }).then(function (d) {
       s.kode = d.kode; s.url = d.url; s.mat = sdrMatrix(d.url);

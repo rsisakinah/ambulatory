@@ -231,15 +231,36 @@ function render_iki() {
   CH.ikiTri = CH.ikiTri || ikiTriNow();
   var y = Number(CH.ikiTri.substring(0, 4)), tris = []; for (var yy = y + 1; yy >= y - 2; yy--) for (var q = 4; q >= 1; q--) tris.push([yy + '-Q' + q, 'Triwulan ' + q + ' ' + yy]);
   $('section-iki').innerHTML = CH.pageHead('Penilaian IKI', 'Nilai akhir = 70% sasaran kerja + 15% disiplin + 15% kemampuan.', '<select class="input" id="ikTri" style="width:190px">' + CH.opt(tris, CH.ikiTri) + '</select>') +
-    '<div class="row-flex mb-3" style="gap:6px"><button class="btn sm' + (CH.ikiTab === 'nilai' ? ' primary' : '') + '" data-it="nilai">Penilaian</button><button class="btn sm' + (CH.ikiTab === 'uraian' ? ' primary' : '') + '" data-it="uraian">Uraian sasaran</button></div><div id="ikBody">' + CH.skel() + '</div>';
+    '<div class="row-flex mb-3" style="gap:6px"><button class="btn sm' + (CH.ikiTab === 'nilai' ? ' primary' : '') + '" data-it="nilai">Penilaian</button><button class="btn sm' + (CH.ikiTab === 'lengkap' ? ' primary' : '') + '" data-it="lengkap">Laporan lengkap</button><button class="btn sm' + (CH.ikiTab === 'uraian' ? ' primary' : '') + '" data-it="uraian">Uraian sasaran</button></div><div id="ikBody">' + CH.skel() + '</div>';
   $('ikTri').onchange = function () { CH.ikiTri = this.value; render_iki(); };
   [].forEach.call($('section-iki').querySelectorAll('[data-it]'), function (b) { b.onclick = function () { CH.ikiTab = b.getAttribute('data-it'); render_iki(); }; });
-  CH.ref(function () { if (CH.ikiTab === 'uraian') ikUraian(); else ikRekap(); });
+  CH.ref(function () { if (CH.ikiTab === 'uraian') ikUraian(); else if (CH.ikiTab === 'lengkap') ikLengkap(); else ikRekap(); });
 }
 function ikUraian() {
   CH.crudTable('IKI_Uraian', [{ h: 'Uraian', k: 'uraian' }, { h: 'Bobot', k: 'bobot', r: 1 }, { h: 'Sumber nilai', f: function (r) { return esc({ laporan: 'Kelengkapan laporan (otomatis)', rapat: 'Kehadiran rapat (otomatis)', manual: 'Manual' }[r.sumber] || r.sumber); } }, { h: 'Aktif', f: function (r) { return r.aktif === '0' ? CH.badge('Nonaktif', 'b-red') : CH.badge('Aktif', 'b-green'); } }],
     function () { return [{ k: 'uraian', label: 'Uraian sasaran kerja', req: true, w: 2 }, { k: 'bobot', label: 'Bobot', type: 'number', step: 'any', req: true }, { k: 'sumber', label: 'Sumber nilai', type: 'select', opts: [['manual', 'Manual'], ['laporan', 'Kelengkapan laporan harian'], ['rapat', 'Kehadiran rapat']], def: 'manual' }, { k: 'aktif', label: 'Status', type: 'select', opts: [['1', 'Aktif'], ['0', 'Nonaktif']], def: '1' }]; },
     { title: 'uraian IKI', body: 'ikBody', reload: render_iki, canDelete: true, hint: 'Isi 16 uraian asli dari lembar IKI. Bobot dinormalisasi otomatis saat dihitung.' });
+}
+function ikLengkap() {
+  call('chIkiLengkap', [CH.ikiTri], function (d) {
+    var f = function (v) { return v === null || v === undefined || v === '' ? '–' : v; }, st = d.staf;
+    var baris = [];
+    d.uraian.forEach(function (u) { baris.push({ k: 'Sasaran kerja (70%)', n: u.uraian + ' (bobot ' + u.bobot + ')', v: function (x) { return f(x.u[u.id]); } }); });
+    baris.push({ k: 'Hasil', n: 'Nilai sasaran kerja', b: 1, v: function (x) { return f(x.sasaran); } }, { k: 'Hasil', n: 'Disiplin (15%)', b: 1, v: function (x) { return f(x.disiplin); } });
+    CH.KEMAMPUAN.forEach(function (k, i) { baris.push({ k: 'Kemampuan (15%)', n: (i + 1) + '. ' + k, v: function (x) { return f(x.kemampuan[i]); } }); });
+    baris.push({ k: 'Hasil', n: 'Nilai kemampuan', b: 1, v: function (x) { return f(x.kemampuanNilai); } }, { k: 'Hasil', n: 'NILAI AKHIR', b: 1, v: function (x) { return f(x.akhir); } }, { k: 'Hasil', n: 'Status', v: function (x) { return x.status === 'final' ? 'Final' : (x.status === 'draf' ? 'Draf' : 'Belum dinilai'); } });
+    var tbl = function (print) {
+      var th = print ? 'border:1px solid #444;padding:3px 5px;font-size:10px' : '';
+      return '<table class="table"' + (print ? ' style="border-collapse:collapse;width:100%"' : '') + '><thead><tr><th' + (print ? ' style="' + th + '"' : '') + '>Uraian</th>' + st.map(function (x) { return '<th' + (print ? ' style="' + th + ';text-align:center"' : ' style="text-align:center;min-width:90px"') + '>' + esc(x.nama) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        baris.map(function (r) { return '<tr' + (r.b ? ' style="background:rgba(201,162,74,.15)"' : '') + '><td' + (print ? ' style="' + th + '"' : '') + '>' + (r.b ? '<b>' + esc(r.n) + '</b>' : esc(r.n)) + '</td>' + st.map(function (x) { return '<td' + (print ? ' style="' + th + ';text-align:center"' : ' style="text-align:center"') + '>' + (r.b ? '<b>' + esc(r.v(x)) + '</b>' : esc(r.v(x))) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    };
+    var cat = st.filter(function (x) { return x.kelebihan || x.kekurangan || x.tanggapan; });
+    var catat = function () { return cat.map(function (x) { return '<p style="font-size:11px"><b>' + esc(x.nama) + '</b><br>Kelebihan: ' + esc(x.kelebihan || '-') + '<br>Kekurangan: ' + esc(x.kekurangan || '-') + '<br>Tanggapan: ' + esc(x.tanggapan || '-') + '</p>'; }).join(''); };
+    $('ikBody').innerHTML = '<div class="card"><div class="row-flex between mb-2"><h6>Laporan lengkap ' + esc(d.triwulan) + ' • ' + st.length + ' petugas</h6><div class="row-flex" style="gap:6px"><button class="btn sm" id="ikLPdf">' + ic('download', 14) + ' PDF</button><button class="btn sm" id="ikLXls">' + ic('download', 14) + ' Excel</button></div></div><div style="overflow:auto">' + (st.length ? tbl(false) : CH.empty('Belum ada petugas.')) + '</div>' +
+      (cat.length ? '<h6 class="mt-3 mb-2">Catatan penilai</h6>' + catat() : '') + '</div>';
+    $('ikLPdf').onclick = function () { CH.printPdf('Laporan Lengkap Penilaian IKI', d.triwulan + ' • Penilai: ' + (d.penilai || '-'), tbl(true) + catat(), ['Dibuat oleh', 'Kepala Poli', 'Pejabat penilai']); };
+    $('ikLXls').onclick = function () { CH.xlsx('IKI_lengkap_' + d.triwulan + '.xlsx', [{ name: 'IKI', head: ['Uraian'].concat(st.map(function (x) { return x.nama; })), rows: baris.map(function (r) { return [r.n].concat(st.map(function (x) { return r.v(x); })); }) }]); };
+  });
 }
 function ikRekap() {
   call('chIkiRekap', [CH.ikiTri], function (rk) {
