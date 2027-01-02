@@ -34,6 +34,14 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## Laki-laki/Perempuan Poli Exclusive (v2.9.5)
+
+Kolom jenis kelamin di Spreadsheet Poli Exclusive kini dibaca lebih longgar: nama kolom JK, L/P, Jenis Kelamin, Gender, atau Jns Kelamin, dengan isi L / LK / Laki-laki / Pria atau P / PR / Perempuan / Wanita. Angka Laki-laki dan Perempuan di Laporan Harian terisi dari situ. Vaksin dibiarkan "–" karena Spreadsheet-nya tidak punya kolom jenis kelamin. Bila masih "–", kirim nama kolom dan contoh isinya.
+
+## Vaksin semua tunai (v2.9.4)
+
+Di Laporan Harian, baris Vaksin Internasional kini menghitung semua pasien sebagai **tunai** (BPJS dan asuransi 0), selain semua pasien tetap dihitung baru. Total di bawah ikut menjumlahkan angka ini. Tidak ada perubahan di Kode.gs.
+
 ## Laporan Harian & PDF Poli Exclusive/Vaksin (v2.9.3)
 
 1. **Baris Poli Exclusive dan Vaksin di Laporan Harian kini berisi rincian.** Daftar, datang, baru, lama, tunai, BPJS, dan asuransi dihitung dari data Spreadsheet (pasien Batal tidak dihitung sebagai datang). Penjamin "Umum" dihitung tunai, "BPJS" dihitung BPJS, dan penjamin lain (BRILIFE, ADMEDIKA, INHEALTH, dst.) dihitung asuransi. Vaksin: semua pasien dihitung baru. Kolom L/P terisi hanya bila Spreadsheet memiliki kolom jenis kelamin (JK / Jenis Kelamin / Gender); bila tidak ada, tetap "–". Total di bawah ikut menjumlahkan baris ini.

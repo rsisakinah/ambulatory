@@ -1,6 +1,6 @@
 /* AMBULATORY DEPT — Chief MODUL E: navigasi floating pill (HP) untuk Staf, PJ, dan Kepala Poli */
 (function () {
-  CH.VER = '2.9.3';
+  CH.VER = '2.9.5';
   ICONS.home = '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>';
   ICONS.dots = '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>';
 
