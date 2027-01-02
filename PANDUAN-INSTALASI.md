@@ -34,6 +34,13 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## v2.10.0 — Tugas non-poli, Rekap per rentang, IKI sesuai lembar
+
+1. **Tugas non-poli** (mis. Aff Stand, Phaco): sekarang tampil di Jadwal per Lantai sesuai lantainya (petugas diambil dari jadwal mingguan bila ada). Di form Laporan Harian staf, bila yang dipilih tugas non-poli, kolom jam hilang, dokter boleh kosong, dan keterlambatan tidak dihitung. Laporannya tetap masuk Laporan Harian.
+2. **Jenis kelamin Poli Exclusive**: bila judul kolom tidak dikenali, aplikasi membaca dari isi kolom (L/LK/Laki-laki atau P/PR/Perempuan). Bila masih "–", kirim judul kolom Spreadsheet-nya.
+3. **Rekap Laporan**: PDF (A4 landscape) dan Excel kini berformat Laporan Harian (kolom poli, dokter, jam, keterangan, daftar, datang, baru, lama, L, P, tunai, BPJS, asuransi, rawat luka, PRB, iter; plus baris Poli Exclusive dan Vaksin) untuk rentang tanggal yang dipilih, maksimal 62 hari. Bila disaring per poli/dokter/petugas, Poli Exclusive, Vaksin, dan Rehab tidak ikut.
+4. **IKI**: di menu Penilaian IKI tab "Uraian sasaran" ada tombol **Samakan dengan lembar IKI** (16 uraian dan bobot 10/5/5/5/5/10/5/5/5/5/5/5/10/5/5/10; nilai lama aman). Aspek kemampuan mengikuti lembar. Pengaturan kini memuat nama, NIP, jabatan pejabat penilai dan atasannya (bisa diganti), dan data Petugas punya kolom NIP. Tombol **PDF lembar** mencetak lembar IKI A4 dua halaman. Nilai SKI dihitung dari rumus (rata-rata tertimbang), tanpa angka ketikan.
+
 ## Laki-laki/Perempuan Poli Exclusive (v2.9.5)
 
 Kolom jenis kelamin di Spreadsheet Poli Exclusive kini dibaca lebih longgar: nama kolom JK, L/P, Jenis Kelamin, Gender, atau Jns Kelamin, dengan isi L / LK / Laki-laki / Pria atau P / PR / Perempuan / Wanita. Angka Laki-laki dan Perempuan di Laporan Harian terisi dari situ. Vaksin dibiarkan "–" karena Spreadsheet-nya tidak punya kolom jenis kelamin. Bila masih "–", kirim nama kolom dan contoh isinya.

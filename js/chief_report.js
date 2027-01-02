@@ -5,7 +5,7 @@ CH.rk = null;
 function render_rekap() {
   CH.ref(function () {
     var t = todayISO();
-    $('section-rekap').innerHTML = CH.pageHead('Rekap Laporan Harian', 'Kepala Poli. Unduh PDF (kop + kolom tanda tangan) atau Excel.') +
+    $('section-rekap').innerHTML = CH.pageHead('Rekap Laporan Harian', 'Kepala Poli. PDF dan Excel memakai format Laporan Harian untuk rentang tanggal terpilih (maks. 62 hari). Bila Poli, Dokter, atau Petugas disaring, Poli Exclusive, Vaksin, dan Rehab tidak ikut.') +
       '<div class="card mb-3"><div class="grid cols-4" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="field"><label>Dari</label><input class="input" type="date" id="rkDari" value="' + t.substring(0, 8) + '01"></div><div class="field"><label>Sampai</label><input class="input" type="date" id="rkSampai" value="' + t + '"></div>' +
       '<div class="field"><label>Poli</label><select class="input" id="rkPoli">' + CH.opt((S.poli || []).map(function (p) { return [p.id, p.nama]; }), '', 'Semua') + '</select></div>' +
       '<div class="field"><label>Petugas</label><select class="input" id="rkPt">' + CH.petugasOpt('', 'Semua') + '</select></div>' +
@@ -35,17 +35,66 @@ function rkKoreksi(r) {
     function (o, done, btn) { var p = {}; Object.keys(o).forEach(function (k) { if (o[k] !== '') p[k] = o[k]; }); CH.write('chKoreksiLaporan', [r.id, p], function () { done(); rkLoad(); }, function (m) { done(m); }, btn); });
 }
 var RK_COLS = [{ h: 'Tanggal', p: function (r) { return r.tanggal; } }, { h: 'Poli', k: 'poli' }, { h: 'Dokter', k: 'dokter' }, { h: 'Petugas', k: 'petugas' }, { h: 'Daftar', k: 'daftar', r: 1 }, { h: 'Datang', k: 'datang', r: 1 }, { h: 'Baru', k: 'baru', r: 1 }, { h: 'Lama', k: 'lama', r: 1 }, { h: 'L', k: 'laki', r: 1 }, { h: 'P', k: 'perempuan', r: 1 }, { h: 'Tunai', k: 'tunai', r: 1 }, { h: 'BPJS', k: 'bpjs', r: 1 }, { h: 'Asuransi', k: 'asuransi', r: 1 }, { h: 'R.Luka', k: 'rawat_luka', r: 1 }];
-function rkPdf() {
-  var d = CH.rk, T = d.total, rows = d.baris.filter(function (r) { return r.status !== 'Ganda'; });
-  var ring = '<p>Total ' + T.laporan + ' laporan • datang ' + T.datang + ' (L ' + T.laki + ' / P ' + T.perempuan + ') • tunai ' + T.tunai + ' • BPJS ' + T.bpjs + ' • asuransi ' + T.asuransi + ' • rawat luka ' + T.rawat_luka + '</p>';
-  CH.printPdf('Rekap Laporan Harian Poli', CH.fmtTgl(d.dari) + ' s.d. ' + CH.fmtTgl(d.sampai), ring + CH.printTable(RK_COLS, rows), ['Dibuat oleh', 'Kepala Poli', 'Mengetahui']);
+/* Unduhan rekap memakai tata letak yang sama dengan Laporan Harian (gambar), untuk rentang tanggal terpilih. */
+var RK_K = ['daftar', 'datang', 'baru', 'lama', 'laki', 'perempuan', 'tunai', 'bpjs', 'asuransi', 'rawat_luka', 'prb', 'iter'];
+var RK_HEAD = ['LAYANAN / POLI', 'DOKTER', 'JAM PRAKTIK', 'JAM DATANG', 'KETERANGAN', 'DAFTAR', 'DATANG', 'BARU', 'LAMA', 'L', 'P', 'TUNAI', 'BPJS', 'ASURANSI', 'R. LUKA', 'PRB', 'ITER'];
+function rkKet(r) { return r.status === 'Terlambat' ? (r.catatan || ('Terlambat +' + r.menit + ' mnt')) : (r.status || '–'); }
+function rkAngka(r) { return RK_K.map(function (k) { return r[k] === undefined || r[k] === null ? '–' : r[k]; }); }
+/** Susun baris tampilan dari hasil chRekapHarian: tiap hari = sesi poli, Poli Exclusive, Vaksin, total hari. */
+function rkSusun(d) {
+  var out = [];
+  d.hari.forEach(function (h) {
+    out.push({ t: 'hari', tgl: h.tanggal, teks: h.hari.toUpperCase() + ', ' + CH.fmtTgl(h.tanggal).toUpperCase() });
+    h.baris.forEach(function (r) {
+      out.push({ t: 'row', st: r.status, tgl: h.tanggal, c: [r.nama, r.dokter || '–', r.praktik ? r.praktik.replace(':', '.') : '–', r.datang_jam ? r.datang_jam.replace(':', '.') : '–', rkKet(r)].concat(rkAngka(r)) });
+    });
+    if (!d.disaring) [['Poli Exclusive', h.px, d.px], ['Vaksin Internasional', h.vaksin, d.vaksin]].forEach(function (z) {
+      out.push({ t: 'row', st: '', tgl: h.tanggal, c: [z[0], '–', '–', '–', z[2].ada ? '' : 'tidak terbaca'].concat(rkAngka(z[1] && z[1].rinci ? z[1].rinci : { datang: z[1] ? z[1].jumlah : 0 })) });
+    });
+    out.push({ t: 'sub', tgl: h.tanggal, c: ['TOTAL ' + CH.fmtTgl(h.tanggal), '', '', '', ''].concat(rkAngka(h.total)), rehab: h.rehab });
+  });
+  return out;
 }
-function rkXls() {
-  var d = CH.rk; CH.xlsx('rekap_laporan_' + d.dari + '_' + d.sampai + '.xlsx', [
-    { name: 'Rincian', head: RK_COLS.map(function (c) { return c.h; }), rows: d.baris.filter(function (r) { return r.status !== 'Ganda'; }).map(function (r) { return RK_COLS.map(function (c) { return c.k ? r[c.k] : r.tanggal; }); }) },
-    { name: 'Per dokter', head: ['Dokter', 'Laporan', 'Datang', '% tepat', 'Rata terlambat (mnt)'], rows: d.perDokter.map(function (x) { return [x.nama, x.laporan, x.datang, x.persenTepat, x.rataMenit]; }) },
-    { name: 'Per poli', head: ['Poli', 'Laporan', 'Datang'], rows: d.perPoli.map(function (x) { return [x.nama, x.laporan, x.datang]; }) }]);
+function rkUnduh(fmt) {
+  var f = rkFilter(), btn = $(fmt === 'pdf' ? 'rkPdf' : 'rkXls');
+  btn.disabled = true;
+  call('chRekapHarian', [f], function (d) {
+    btn.disabled = false;
+    if (!d.hari.length) { toast('Tidak ada data', 'Tidak ada laporan pada rentang ini.', 'warn'); return; }
+    var rows = rkSusun(d);
+    if (fmt === 'pdf') rkPdfHarian(d, rows); else rkXlsHarian(d, rows);
+  }, function () { btn.disabled = false; });
 }
+function rkPdfHarian(d, rows) {
+  var e = esc, w = [];
+  if (!d.disaring && !d.px.ada) w.push('Poli Exclusive tidak terbaca (' + d.px.pesan + ') — dianggap 0.');
+  if (!d.disaring && !d.vaksin.ada) w.push('Vaksin tidak terbaca (' + d.vaksin.pesan + ') — dianggap 0.');
+  var th = RK_HEAD.map(function (h, i) { return '<th' + (i > 4 ? ' class="c"' : '') + '>' + e(h) + '</th>'; }).join('');
+  var body = rows.map(function (r) {
+    if (r.t === 'hari') return '<tr class="hr"><td colspan="17">' + e(r.teks) + '</td></tr>';
+    var cls = r.t === 'sub' ? 'sb' : '', st = '';
+    if (r.t === 'row') st = r.st === 'Terlambat' ? 'tl' : (r.st === 'Tepat waktu' ? 'tp' : '');
+    return '<tr class="' + cls + '">' + r.c.map(function (x, i) { return '<td class="' + (i > 4 ? 'c' : (i < 2 ? 'l' : 'c')) + (i === 3 || i === 4 ? ' ' + st : '') + '">' + e(x) + '</td>'; }).join('') + '</tr>';
+  }).join('');
+  var T = d.total, tot = '<tr class="gt"><td colspan="5">TOTAL PERIODE ' + e(CH.fmtTgl(d.dari)) + ' s.d. ' + e(CH.fmtTgl(d.sampai)) + '</td>' + rkAngka(T).map(function (x) { return '<td class="c">' + e(x) + '</td>'; }).join('') + '</tr>';
+  var css = '@page{size:A4 landscape;margin:8mm}body{font-size:8.5px;margin:0}table.rk{font-size:8.5px;width:100%}table.rk th{background:#dbe5f1;font-size:7.5px;padding:3px 2px;text-align:center}table.rk td{padding:2px 3px;border:1px solid #999}td.l{text-align:left}td.c{text-align:center}tr.hr td{background:#0b1b2e;color:#fff;font-weight:700;font-size:10px;padding:4px 6px}tr.sb td{background:#ffe699;font-weight:700}tr.gt td{background:#f4b183;font-weight:700;font-size:10px}td.tp{background:#c6efce;color:#006100;font-weight:700}td.tl{background:#ffc7ce;color:#9c0006;text-align:left}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  var ring = '<p style="font-size:10px">Rehab Medik rawat inap: <b>' + d.rehab + '</b> pasien' + (d.disaring ? '' : '') + ' • TOTAL PASIEN (rawat jalan + exclusive + vaksin + rehab): <b>' + d.totalSemua + '</b>' + (d.disaring ? ' • Disaring: Poli Exclusive, Vaksin, dan rehab tidak ikut.' : '') + '</p>' + (w.length ? '<p style="color:#9c0006;font-size:9px">' + w.map(e).join('<br>') + '</p>' : '') +
+    '<p style="font-size:8px;color:#555">Hijau = tepat waktu • Merah = terlambat, keterangan diisi catatan laporan (toleransi ' + d.toleransi + ' menit, hanya poli spesialis) • Poli Exclusive &amp; Vaksin: rekap jumlah pasien saja, tanpa nama</p>';
+  CH.printPdf('Rekap Laporan Harian Poliklinik Rawat Jalan', CH.fmtTgl(d.dari) + ' s.d. ' + CH.fmtTgl(d.sampai), '<table class="rk"><thead><tr>' + th + '</tr></thead><tbody>' + body + tot + '</tbody></table>' + ring, ['Dibuat oleh', 'Kepala Poli', 'Mengetahui'], { css: css });
+}
+function rkXlsHarian(d, rows) {
+  var isi = [], hr = [];
+  rows.forEach(function (r) {
+    if (r.t === 'row') isi.push([r.tgl].concat(r.c));
+  });
+  d.hari.forEach(function (h) { hr.push([h.tanggal, h.hari, h.total.datang, h.total.laki, h.total.perempuan, h.total.tunai, h.total.bpjs, h.total.asuransi, h.rehab, h.total.datang + h.rehab]); });
+  var T = d.total; isi.push(['TOTAL', '', '', '', '', ''].concat(RK_K.map(function (k) { return T[k]; })));
+  CH.xlsx('rekap_laporan_' + d.dari + '_' + d.sampai + '.xlsx', [
+    { name: 'Laporan Harian', head: ['TANGGAL'].concat(RK_HEAD), rows: isi },
+    { name: 'Total per hari', head: ['Tanggal', 'Hari', 'Datang', 'L', 'P', 'Tunai', 'BPJS', 'Asuransi', 'Rehab medik', 'Total pasien'], rows: hr.concat([['TOTAL', '', T.datang, T.laki, T.perempuan, T.tunai, T.bpjs, T.asuransi, d.rehab, d.totalSemua]]) }]);
+}
+function rkPdf() { rkUnduh('pdf'); }
+function rkXls() { rkUnduh('xls'); }
 
 /* ---------- Kunjungan bulanan ---------- */
 CH.kjTahun = null;
@@ -225,14 +274,15 @@ function render_rusakrekap() {
 
 /* ---------- Penilaian IKI (70% sasaran + 15% disiplin + 15% kemampuan) ---------- */
 CH.ikiTri = null; CH.ikiTab = 'nilai';
-CH.KEMAMPUAN = ['Kualitas kerja', 'Kuantitas kerja', 'Ketepatan waktu', 'Inisiatif', 'Kerja sama', 'Komunikasi', 'Tanggung jawab', 'Kepatuhan SOP', 'Adaptasi', 'Pelayanan pasien'];
+CH.KEMAMPUAN = ['Motivasi Kerja', 'Kerjasama', 'Inisiatif', 'Kreatifitas', 'Pengembangan Diri', 'Komunikasi', 'Integritas', 'Loyalitas', 'Leadership', 'Fokus pelanggan / User'];
 function ikiTriNow() { var d = new Date(); return d.getFullYear() + '-Q' + (Math.floor(d.getMonth() / 3) + 1); }
 function render_iki() {
   CH.ikiTri = CH.ikiTri || ikiTriNow();
   var y = Number(CH.ikiTri.substring(0, 4)), tris = []; for (var yy = y + 1; yy >= y - 2; yy--) for (var q = 4; q >= 1; q--) tris.push([yy + '-Q' + q, 'Triwulan ' + q + ' ' + yy]);
-  $('section-iki').innerHTML = CH.pageHead('Penilaian IKI', 'Nilai akhir = 70% sasaran kerja + 15% disiplin + 15% kemampuan.', '<select class="input" id="ikTri" style="width:190px">' + CH.opt(tris, CH.ikiTri) + '</select>') +
+  $('section-iki').innerHTML = CH.pageHead('Penilaian IKI', 'Nilai akhir = 70% sasaran kerja + 15% disiplin + 15% kemampuan.', '<select class="input" id="ikTri" style="width:190px">' + CH.opt(tris, CH.ikiTri) + '</select>' + (CH.ikiTab === 'uraian' ? '<button class="btn sm" id="ikLembar">Samakan dengan lembar IKI</button>' : '')) +
     '<div class="row-flex mb-3" style="gap:6px"><button class="btn sm' + (CH.ikiTab === 'nilai' ? ' primary' : '') + '" data-it="nilai">Penilaian</button><button class="btn sm' + (CH.ikiTab === 'lengkap' ? ' primary' : '') + '" data-it="lengkap">Laporan lengkap</button><button class="btn sm' + (CH.ikiTab === 'uraian' ? ' primary' : '') + '" data-it="uraian">Uraian sasaran</button></div><div id="ikBody">' + CH.skel() + '</div>';
   $('ikTri').onchange = function () { CH.ikiTri = this.value; render_iki(); };
+  if ($('ikLembar')) $('ikLembar').onclick = function () { confirmBox('Samakan 16 uraian sasaran dan bobotnya dengan lembar IKI? Teks uraian yang ada diganti urut (nilai yang sudah tersimpan tetap aman), uraian lebih dari 16 dinonaktifkan.', function () { CH.write('chIkiTerapkanLembar', [], function (x, r) { toast('Selesai', r.message || ''); render_iki(); }, null, $('ikLembar')); }); };
   [].forEach.call($('section-iki').querySelectorAll('[data-it]'), function (b) { b.onclick = function () { CH.ikiTab = b.getAttribute('data-it'); render_iki(); }; });
   CH.ref(function () { if (CH.ikiTab === 'uraian') ikUraian(); else if (CH.ikiTab === 'lengkap') ikLengkap(); else ikRekap(); });
 }
@@ -274,6 +324,49 @@ function ikRekap() {
     $('ikXls').onclick = function () { CH.xlsx('rekap_IKI_' + CH.ikiTri + '.xlsx', [{ name: 'IKI', head: ['Peringkat', 'Nama', 'Nilai akhir', 'Status'], rows: rk.map(function (x) { return [x.peringkat, x.nama, x.nilai_akhir, x.status]; }) }]); };
   });
 }
+
+/* Lembar IKI resmi (A4, 2 halaman). nilai dihitung di sini dari angka yang sedang dilihat, rumus sama dengan server. */
+function ikFmt(v, dec) { var x = Math.round(Number(v) * 100) / 100; var t = dec ? x.toFixed(dec) : String(x); return t.replace('.', ','); }
+function ikCetakLembar(d, n, dis) {
+  var e = esc, u = d.uraian, pj = d.pejabat || { penilai: {}, atasan: {} }, pt = d.petugas, A = d.auto || {};
+  var bobotT = u.reduce(function (s, x) { return s + (Number(x.bobot) || 0); }, 0) || 1, tw = 0, tn = 0, tot = 0, sumN = 0;
+  var rowsU = u.map(function (x, i) {
+    var b = (Number(x.bobot) || 0) / bobotT * 100, v = n.u && n.u[x.id] !== undefined && n.u[x.id] !== '' ? Number(n.u[x.id]) : null;
+    if (v !== null && !isNaN(v)) { tw += b; tn += b * v; tot += b * v / 100; sumN += v; }
+    return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(x.uraian) + '</td><td class="c">' + ikFmt(b) + '%</td><td class="c">' + (v === null ? '' : ikFmt(v)) + '</td><td class="c">' + (v === null ? '' : ikFmt(b * v / 100)) + '</td></tr>';
+  }).join('');
+  var ski = tw ? tn / tw : 0, km = (n.kemampuan || []).map(Number).filter(function (x) { return !isNaN(x) && x > 0; }), kt = km.length ? km.reduce(function (s, x) { return s + x; }, 0) / km.length * 10 : 0;
+  dis = Number(dis) || 0; var X = Math.max(0, 100 - dis), akhir = ski * .7 + dis * .15 + kt * .15;
+  var pr = A.pelanggaranRinci || [0, 0, 0, 0, 0], lain = A.pelanggaranLain || 0;
+  var dRows = ['Masuk terlambat', 'Pulang lebih awal', 'Tidak masuk tanpa alasan', 'Kelengkapan seragam dan sepatu hitam', 'Make up dan bau badan'].map(function (t, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(t) + '</td><td class="c">' + (X === 0 ? 0 : pr[i]) + '</td><td></td></tr>'; }).join('');
+  var kRows = CH.KEMAMPUAN.map(function (t, i) { var v = (n.kemampuan || [])[i]; return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(t) + '</td><td class="c">' + (v ? ikFmt(v) : '') + '</td><td></td></tr>'; }).join('');
+  var tri = String(d.triwulan || ''), q = (tri.match(/Q(\d)/) || [])[1] || '', romawi = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' }[q] || q, tahun = tri.substring(0, 4);
+  var logo = typeof SDR_LOGO_B64 !== 'undefined' ? '<img src="data:image/png;base64,' + SDR_LOGO_B64 + '" style="height:54px">' : '';
+  var kv = function (k, v) { return '<tr><td style="width:62px">' + k + '</td><td>: ' + e(v || '') + '</td></tr>'; };
+  var ttd = function (judul, nama, nip) { return '<div><div>' + judul + '</div><div style="height:62px"></div><div><b>( ' + e(nama || '........................') + ' )</b></div><div>' + e(nip || '') + '</div></div>'; };
+  var css = '@page{size:A4 portrait;margin:11mm 12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:10.5px Arial,sans-serif;color:#000;margin:0}.kop{display:flex;align-items:center;gap:12px;border-bottom:3px solid #009966;padding-bottom:6px;margin-bottom:8px}.kop b{font-size:15px;display:block}.kop span{font-size:9.5px}h2{text-align:center;font-size:14px;margin:6px 0 8px}table{border-collapse:collapse;width:100%}.g td,.g th{border:1px solid #000;padding:3px 5px}.g th{background:#d9d9d9;text-align:center}.c{text-align:center}.sec{background:#bdd7ee;font-weight:700;display:flex;justify-content:space-between;padding:3px 6px;border:1px solid #000;margin-top:8px}.pb{page-break-before:always}.kot{border:1px solid #000;min-height:46px;padding:4px;margin-bottom:6px;white-space:pre-wrap}.tt{display:flex;justify-content:space-around;text-align:center;margin-top:10px}.tt>div{width:32%}.hit td{border:1px solid #000;padding:4px 6px}';
+  var hal1 = '<div class="kop">' + logo + '<div><b>RUMAH SAKIT ISLAM SAKINAH MOJOKERTO</b><span>' + e(PX_ALAMAT) + '</span></div></div><h2>INDIKATOR KINERJA INDIVIDU ( IKI )</h2>' +
+    '<table><tr><td style="width:62px">PERIODE</td><td>: Triwulan ' + romawi + ' ' + e(tahun) + '</td></tr><tr><td>UNIT</td><td>: AMBULATORY DEPARTMENT</td></tr></table>' +
+    '<table style="margin-top:8px"><tr><td style="width:50%;vertical-align:top"><b>KARYAWAN YANG DINILAI</b><table>' + kv('NAMA', pt.nama_lengkap) + kv('NIP', pt.nip) + kv('JABATAN', pt.jabatan) + '</table></td>' +
+    '<td style="vertical-align:top"><b>PEJABAT PENILAI</b><table>' + kv('NAMA', pj.penilai.nama) + kv('NIP', pj.penilai.nip) + kv('JABATAN', pj.penilai.jabatan) + '</table><b>ATASAN PEJABAT PENILAI</b><table>' + kv('NAMA', pj.atasan.nama) + kv('NIP', pj.atasan.nip) + kv('JABATAN', pj.atasan.jabatan) + '</table></td></tr></table>' +
+    '<div class="sec"><span>I. SASARAN KERJA INDIVIDU (SKI)</span><span>BOBOT 70 %</span></div>' +
+    '<table class="g"><thead><tr><th style="width:26px">NO</th><th>Uraian Tugas</th><th style="width:48px">Bobot %</th><th style="width:44px">Nilai</th><th style="width:62px">Keterangan</th></tr></thead><tbody>' + rowsU +
+    '<tr><td></td><td class="c"><b>NILAI SKI</b></td><td class="c"><b>' + ikFmt(tw) + '%</b></td><td class="c"><b>' + ikFmt(sumN) + '</b></td><td class="c"><b>' + ikFmt(ski, 2) + '</b></td></tr></tbody></table>';
+  var hal2 = '<div class="pb"></div><div class="sec" style="margin-top:0"><span>II. DISIPLIN dan PENAMPILAN</span><span>BOBOT 15 %</span></div>' +
+    '<table class="g"><thead><tr><th style="width:26px">NO</th><th>Uraian</th><th style="width:70px">Nilai</th><th style="width:90px">Keterangan</th></tr></thead><tbody>' + dRows +
+    '<tr><td></td><td class="c"><b>TOTAL NILAI</b></td><td class="c"><b>' + X + ' (X)</b></td><td></td></tr><tr><td></td><td class="c"><b>NILAI DISIPLIN &nbsp; 100 - (X)</b></td><td class="c"><b>' + ikFmt(dis) + '</b></td><td></td></tr></tbody></table>' +
+    '<div style="font-size:9.5px;margin:3px 0">Keterangan : Nilai disiplin untuk satu periode penilaian 100 (seratus) poin. Setiap kali pelanggaran akan mengurangi 1 (satu) poin.</div>' +
+    '<div class="sec"><span>III. KEMAMPUAN TERTENTU</span><span>BOBOT 15 %</span></div>' +
+    '<table class="g"><thead><tr><th style="width:26px">NO</th><th>URAIAN</th><th style="width:70px">Nilai (1-10)</th><th style="width:90px">Keterangan</th></tr></thead><tbody>' + kRows +
+    '<tr><td></td><td class="c"><b>RATA - RATA NILAI KEMAMPUAN TERTENTU (N.KT)</b></td><td class="c"><b>' + ikFmt(kt) + '</b></td><td></td></tr></tbody></table>' +
+    '<div class="sec"><span>IV. PENDAPAT PENILAI</span></div><div style="padding:2px 0"><b>KELEBIHAN</b></div><div class="kot">' + e(n.kelebihan || '') + '</div><div><b>KEKURANGAN</b></div><div class="kot">' + e(n.kekurangan || '') + '</div>' +
+    '<div class="sec"><span>V. PENDAPAT KARYAWAN YANG DINILAI</span></div><div style="padding:2px 0"><b>TANGGAPAN / PRESTASI YANG DIANGGAP MENONJOL / PEMBINAAN YANG DIBUTUHKAN</b></div><div class="kot">' + e(n.tanggapan || '') + '</div>' +
+    '<table class="hit"><tr><td><b>NILAI AKHIR :</b> (70% x Nilai SKI)+(15% x Nilai Disiplin)+(15% x Nilai KT)</td></tr><tr><td class="c">( 70 % X ' + ikFmt(ski) + ' ) + ( 15 % X ' + ikFmt(dis) + ' ) + ( 15 % X ' + ikFmt(kt) + ' ) &nbsp;&nbsp; = &nbsp;&nbsp; <b style="font-size:13px">' + ikFmt(akhir, 2) + '</b></td></tr></table>' +
+    '<div class="tt">' + ttd('Atasan Langsung', pj.penilai.nama, pj.penilai.nip) + ttd('Yang Dinilai', pt.nama_lengkap, pt.nip) + '</div><div class="tt" style="margin-top:4px">' + ttd('Atasan Pejabat Penilai', pj.atasan.nama, pj.atasan.nip) + '</div>';
+  var w = window.open('', '_blank'); if (!w) { toast('Pop-up diblokir', 'Izinkan pop-up untuk mencetak.', 'warn'); return; }
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>IKI ' + e(pt.nama_lengkap) + '</title><style>' + css + '</style></head><body>' + hal1 + hal2 + '</body></html>');
+  w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (x) { /* abaikan */ } }, 500);
+}
 function ikBuka(id) {
   call('chIkiBuka', [id, CH.ikiTri], function (d) {
     var n = d.data.nilai, sm = d.data.sumber, final = d.data.status === 'final', u = d.uraian;
@@ -286,7 +379,7 @@ function ikBuka(id) {
       '<h6 class="mt-3 mb-1">Kemampuan (15%) — 10 aspek, nilai 1–10' + (sm.kemampuan && sm.kemampuan.ditinjau === false ? ' <label class="check"><input type="checkbox" id="ikKmRv"> ditinjau (dari ' + esc(sm.kemampuan.src) + ')</label>' : '') + '</h6><div class="grid cols-2">' + CH.KEMAMPUAN.map(function (k, i) { return '<div class="field"><label>' + (i + 1) + '. ' + esc(k) + '</label><input class="input" type="number" min="1" max="10" data-k="' + i + '" value="' + esc((n.kemampuan || [])[i] || '') + '"' + (final ? ' disabled' : '') + '></div>'; }).join('') + '</div>' +
       '<div class="grid cols-1 mt-3">' + [['kelebihan', 'Kelebihan'], ['kekurangan', 'Kekurangan'], ['tanggapan', 'Tanggapan yang dinilai']].map(function (x) { return '<div class="field mb-2"><label>' + x[1] + '</label><textarea class="input" rows="2" data-t="' + x[0] + '"' + (final ? ' disabled' : '') + '>' + esc(n[x[0]] || '') + '</textarea></div>'; }).join('') + '</div>' +
       '<div class="card flat mt-2" id="ikHit"></div><div id="chFormErr" class="alert err hidden mt-2"></div></div>' +
-      '<div class="modal-foot"><button class="btn" type="button" id="ikNo">Tutup</button>' + (final ? '<button class="btn" type="button" id="ikOpen">Buka kembali</button><button class="btn" type="button" id="ikPrint">' + ic('download', 14) + ' PDF</button>' : '<button class="btn" type="button" id="ikDraf">Simpan draf</button><button class="btn primary" type="button" id="ikFinal">Finalkan</button>') + '</div></div>';
+      '<div class="modal-foot"><button class="btn" type="button" id="ikNo">Tutup</button>' + (final ? '<button class="btn" type="button" id="ikOpen">Buka kembali</button><button class="btn" type="button" id="ikPrint">' + ic('download', 14) + ' PDF</button>' : '<button class="btn" type="button" id="ikPrint">' + ic('download', 14) + ' PDF lembar</button><button class="btn" type="button" id="ikDraf">Simpan draf</button><button class="btn primary" type="button" id="ikFinal">Finalkan</button>') + '</div></div>';
     m.classList.add('open');
     var close = function () { m.classList.remove('open'); }; $('ikX').onclick = close; $('ikNo').onclick = close;
     var read = function () {
@@ -305,9 +398,9 @@ function ikBuka(id) {
     };
     m.addEventListener('input', hit); hit();
     var simpan = function (fin, btn) { var r = read(); CH.write('chIkiSimpan', [{ id_petugas: id, triwulan: CH.ikiTri, nilai: r.nilai, sumber: r.sumber, disiplin: $('ikDis').value, final: fin }], function (x, rr) { toast(fin ? 'Difinalkan' : 'Draf tersimpan', rr.message || ''); close(); render_iki(); }, function (mm) { $('chFormErr').textContent = mm; $('chFormErr').classList.remove('hidden'); }, btn); };
+    $('ikPrint').onclick = function () { ikCetakLembar(d, read().nilai, $('ikDis').value); };
     if (final) {
       $('ikOpen').onclick = function () { CH.write('chIkiBukaKembali', [id, CH.ikiTri], function () { close(); ikBuka(id); }); };
-      $('ikPrint').onclick = function () { CH.printPdf('Penilaian IKI — ' + d.petugas.nama_lengkap, CH.ikiTri + ' • Penilai: ' + (d.penilai || '-'), CH.printTable([{ h: 'Uraian', k: 'uraian' }, { h: 'Bobot', k: 'bobot', r: 1 }, { h: 'Nilai', p: function (x) { return n.u[x.id]; }, r: 1 }], u) + '<p>Sasaran ' + d.hitung.sasaran + ' • Disiplin ' + d.hitung.disiplin + ' • Kemampuan ' + d.hitung.kemampuan + ' • <b>Nilai akhir ' + d.hitung.akhir + '</b></p><p><b>Kelebihan:</b> ' + esc(n.kelebihan || '-') + '<br><b>Kekurangan:</b> ' + esc(n.kekurangan || '-') + '<br><b>Tanggapan:</b> ' + esc(n.tanggapan || '-') + '</p>', ['Dinilai', 'Penilai', 'Mengetahui']); };
     } else { $('ikDraf').onclick = function () { simpan(false, $('ikDraf')); }; $('ikFinal').onclick = function () { simpan(true, $('ikFinal')); }; }
   });
 }

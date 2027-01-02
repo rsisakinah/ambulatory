@@ -134,12 +134,12 @@ function render_lapor() {
       '<form id="lapForm" class="card mb-3" onsubmit="return false"><div class="grid cols-2">' +
       '<div class="field"><label>Tanggal</label><input class="input" type="date" id="lpTgl" value="' + today + '" max="' + today + '"></div>' +
       '<div class="field"><label>Poli / layanan</label><select class="input" id="lpPoli">' + CH.opt(poliList.map(function (p) { return [p.id, p.nama]; }), '', '— pilih —') + '</select></div>' +
-      '<div class="field"><label>Dokter</label><select class="input" id="lpDok"></select><div class="tiny muted mt-1" id="lpJam"></div></div>' +
+      '<div class="field" id="lpDokF"><label id="lpDokL">Dokter</label><select class="input" id="lpDok"></select><div class="tiny muted mt-1" id="lpJam"></div></div>' +
       '<div class="field"><label>Asisten / perawat (maksimal 2)</label><div id="lpPt"></div>' +
       '<input class="input mt-1" id="lpPtLain" maxlength="80" placeholder="' + ((S.petugas || []).length ? 'Nama lain bila tidak ada di daftar (dihitung dalam batas 2)' : 'Ketik nama asisten / perawat; pisahkan dengan koma') + '" autocomplete="off">' +
       ((S.petugas || []).length ? '' : '<div class="tiny muted mt-1">Daftar petugas belum diisi Kepala Poli, jadi nama diketik manual.</div>') + '</div>' +
-      '<div class="field"><label>Jam mulai praktik</label><input class="input" type="time" id="lpMulai"></div>' +
-      '<div class="field"><label>Jam selesai</label><input class="input" type="time" id="lpSelesai"></div></div></form>' +
+      '<div class="field" id="lpMulaiF"><label>Jam mulai praktik</label><input class="input" type="time" id="lpMulai"></div>' +
+      '<div class="field" id="lpSelesaiF"><label>Jam selesai</label><input class="input" type="time" id="lpSelesai"></div></div></form>' +
       '<div class="card mb-3"><h6 class="mb-2">Jumlah pasien</h6><div class="grid cols-3" id="lpNum">' +
       [['daftar', 'Pasien mendaftar'], ['datang', 'Pasien datang'], ['baru', 'Pasien baru'], ['laki', 'Laki-laki'], ['rawat_luka', 'Rawat luka'], ['prb', 'PRB'], ['iter', 'Iter']].map(function (x) {
         return '<div class="field"><label>' + x[1] + '</label><input class="input" type="number" min="0" inputmode="numeric" id="lp_' + x[0] + '"></div>';
@@ -168,17 +168,26 @@ function lapAsu() {
 }
 function lapAsuRead() { [].forEach.call($('lpAsu').querySelectorAll('input'), function (el) { var i = Number(el.getAttribute('data-i')), k = el.getAttribute('data-a'); if (S.lap.asu[i]) S.lap.asu[i][k === 'j' ? 'jenis' : 'jumlah'] = el.value; }); }
 function lapNum(k) { var v = $('lp_' + k).value; return v === '' ? NaN : Math.round(Number(v)); }
+/** Tugas non-poli (Aff Stand, Phaco, dst.): tanpa jam, dokter boleh kosong, keterlambatan tidak dihitung. */
+function lapTugas() { var p = (S.poli || []).filter(function (x) { return x.id === $('lpPoli').value; })[0]; return !!p && p.jenis === 'tugas'; }
+function lapJenis() {
+  var t = lapTugas();
+  ['lpMulaiF', 'lpSelesaiF'].forEach(function (id) { if ($(id)) $(id).style.display = t ? 'none' : ''; });
+  if ($('lpDokL')) $('lpDokL').textContent = t ? 'Dokter (opsional)' : 'Dokter';
+  if (t) { $('lpMulai').value = ''; $('lpSelesai').value = ''; $('lpJam').textContent = 'Tugas non-poli: tanpa jam dan tanpa hitung keterlambatan.'; }
+}
 function lapDokter() {
   var poli = $('lpPoli').value, tgl = $('lpTgl').value, rows = (tgl === CH.today() ? (S.jadwalHariIni || []) : []).filter(function (r) { return r.id_poli === poli && !r.libur; });
   var list = [], seen = {}, ids = {};
   (S.dokterPoli && S.dokterPoli[poli] || []).forEach(function (d) { ids[d.nama] = d.id; });
   rows.forEach(function (r) { var n = r.pengganti || r.nama_dokter; if (seen[n]) return; seen[n] = 1; list.push([(r.id_dokter || ids[n] || '') + '|' + n, n + ' (' + r.jam_mulai + ')']); });
   (S.dokterPoli && S.dokterPoli[poli] || []).forEach(function (d) { if (!seen[d.nama]) { seen[d.nama] = 1; list.push([(d.id || '') + '|' + d.nama, d.nama]); } });
-  $('lpDok').innerHTML = CH.opt(list, list.length && rows.length ? list[0][0] : '', poli ? (list.length ? '— pilih dokter —' : '— belum ada jadwal dokter untuk poli ini —') : '— pilih poli dulu —');
-  lapJam();
+  $('lpDok').innerHTML = CH.opt(list, list.length && rows.length ? list[0][0] : '', poli ? (list.length ? '— pilih dokter —' : (lapTugas() ? '— tanpa dokter —' : '— belum ada jadwal dokter untuk poli ini —')) : '— pilih poli dulu —');
+  lapJenis(); lapJam();
 }
 function lapJam() {
   var v = $('lpDok').value.split('|'), poli = $('lpPoli').value, tgl = $('lpTgl').value; $('lpJam').textContent = '';
+  if (lapTugas()) { lapJenis(); return; }
   if (!v[0] && !v[1] || !poli) return;
   call('stafJamLayanan', [tgl, poli, v[0], v[1] || ''], function (d) {
     if (!d || !d.jam) { $('lpJam').textContent = 'Jadwal praktik belum tercatat atau ini bukan poli spesialis — keterlambatan tidak dihitung.'; return; }
@@ -206,12 +215,13 @@ function lapKirim() {
   var f = { tanggal: $('lpTgl').value, id_poli: $('lpPoli').value, id_dokter: dv[0] || '', nama_dokter: dv[1] || '', id_petugas: pt.join(','), jam_mulai: $('lpMulai').value, jam_selesai: $('lpSelesai').value, catatan: $('lpCat').value.trim(), asuransi: asu };
   ['daftar', 'datang', 'baru', 'laki', 'tunai', 'rawat_luka', 'prb', 'iter'].forEach(function (k) { var v = lapNum(k); f[k] = isNaN(v) ? (k === 'daftar' || k === 'datang' || k === 'baru' || k === 'rawat_luka' ? '' : 0) : v; });
   var miss = [];
-  if (!f.id_poli) miss.push('Poli'); if (!f.nama_dokter) miss.push('Dokter'); if (!pt.length) miss.push('Asisten / perawat'); if (!f.jam_mulai) miss.push('Jam mulai'); if (!f.jam_selesai) miss.push('Jam selesai');
+  var tugas = lapTugas(); if (tugas) { f.jam_mulai = ''; f.jam_selesai = ''; }
+  if (!f.id_poli) miss.push('Poli'); if (!tugas && !f.nama_dokter) miss.push('Dokter'); if (!pt.length) miss.push('Asisten / perawat'); if (!tugas && !f.jam_mulai) miss.push('Jam mulai'); if (!tugas && !f.jam_selesai) miss.push('Jam selesai');
   if (f.daftar === '') miss.push('Pasien mendaftar'); if (f.datang === '') miss.push('Pasien datang'); if (f.baru === '') miss.push('Pasien baru'); if (f.rawat_luka === '') miss.push('Rawat luka');
   if (miss.length) { toast('Belum lengkap', 'Isi: ' + miss.join(', ') + '.', 'warn'); return; }
   if (f.baru > f.datang) { toast('Periksa lagi', 'Pasien baru melebihi pasien datang.', 'warn'); return; }
   var poli = (S.poli || []).filter(function (p) { return p.id === f.id_poli; })[0], perem = f.datang - f.laki, asuT = asu.reduce(function (s, a) { return s + a.jumlah; }, 0), bpjs = f.datang - (f.tunai + asuT);
-  confirmBox('Kirim laporan ' + (poli ? poli.nama : '') + ' • ' + f.nama_dokter + ' • ' + CH.fmtTgl(f.tanggal) + '?  Daftar ' + f.daftar + ', datang ' + f.datang + ' (baru ' + f.baru + ' / lama ' + (f.datang - f.baru) + ', L ' + f.laki + ' / P ' + perem + '), tunai ' + f.tunai + ', BPJS ' + bpjs + ', asuransi ' + asuT + ', rawat luka ' + f.rawat_luka + '.', function () {
+  confirmBox('Kirim laporan ' + (poli ? poli.nama : '') + (f.nama_dokter ? ' • ' + f.nama_dokter : '') + ' • ' + CH.fmtTgl(f.tanggal) + '?  Daftar ' + f.daftar + ', datang ' + f.datang + ' (baru ' + f.baru + ' / lama ' + (f.datang - f.baru) + ', L ' + f.laki + ' / P ' + perem + '), tunai ' + f.tunai + ', BPJS ' + bpjs + ', asuransi ' + asuT + ', rawat luka ' + f.rawat_luka + '.', function () {
     CH.write('stafLapor', [f], function (d) {
       toast(d.ganda ? 'Tersimpan (ditandai ganda)' : 'Laporan terkirim', d.ganda ? 'Sesi ini sudah pernah dilaporkan.' : (d.menit_terlambat !== '' ? 'Keterlambatan dokter: ' + d.menit_terlambat + ' menit (toleransi ' + d.toleransi + ').' : 'Terima kasih.'), d.ganda ? 'warn' : undefined);
       render_lapor();
