@@ -195,7 +195,7 @@ function lhGambar() {
   el.innerHTML = '<img alt="Laporan harian" style="max-width:100%;height:auto;display:block;margin:auto" src="' + lhCanvas(d).toDataURL('image/jpeg', .92) + '">';
 }
 function lhCanvas(d) {
-  var scale = 2, cols = [150, 150, 76, 76, 92, 44, 44, 44, 44, 44, 44, 48, 48, 58, 48, 44, 44], W = 0; cols.forEach(function (x) { W += x; });
+  var scale = 2, cols = [140, 140, 70, 70, 170, 44, 44, 44, 44, 44, 44, 48, 48, 58, 48, 44, 44], W = 0; cols.forEach(function (x) { W += x; });
   var RH = 26, nRow = d.baris.length + 2, extra = 70 + (d.rehab.perRuangan.length ? 26 : 0);
   var H = 44 + RH * 2 + nRow * RH + RH + extra, cv = document.createElement('canvas'); cv.width = W * scale; cv.height = H * scale;
   var g = cv.getContext('2d'); g.scale(scale, scale); g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
@@ -221,16 +221,16 @@ function lhCanvas(d) {
     var t = r.status === 'Terlambat', ok = r.status === 'Tepat waktu', bg = t ? '#ffc7ce' : (ok ? '#c6efce' : '#f2f2f2'), co = t ? '#9c0006' : (ok ? '#006100' : '#555');
     cell(0, y, r.nama, { left: true, bold: true, size: 10 }); cell(1, y, r.dokter || '–', { left: true, size: 10 }); cell(2, y, r.praktik ? r.praktik.replace(':', '.') : '–', { bg: '#fff' });
     cell(3, y, r.datang_jam ? r.datang_jam.replace(':', '.') : '–', { bg: bg, color: co, bold: true });
-    cell(4, y, r.status ? (r.status + (t ? ' +' + r.menit + ' mnt' : '')) : '–', { bg: bg, color: co, bold: true, size: 9.5 }); num(y, r, '#fff'); y += RH;
+    cell(4, y, t ? (r.catatan || ('Terlambat +' + r.menit + ' mnt')) : (r.status || '–'), { bg: bg, color: co, bold: !t, left: t, size: 9.5 }); num(y, r, '#fff'); y += RH;
   });
-  var spasi = function (nm, jml, ada) { cell(0, y, nm, { left: true, bold: true, size: 10 }); cell(1, y, '–', { left: true }); cell(2, y, '–'); cell(3, y, '–'); cell(4, y, ada ? '' : 'tidak terbaca', { size: 9, color: '#9c0006' }); num(y, { datang: jml }, '#fff'); y += RH; };
-  spasi('Poli Exclusive', d.px.jumlah, d.px.ada); spasi('Vaksin Internasional', d.vaksin.jumlah, d.vaksin.ada);
+  var spasi = function (nm, jml, ada, rinci) { cell(0, y, nm, { left: true, bold: true, size: 10 }); cell(1, y, '–', { left: true }); cell(2, y, '–'); cell(3, y, '–'); cell(4, y, ada ? '' : 'tidak terbaca', { size: 9, color: '#9c0006' }); num(y, rinci || { datang: jml }, '#fff'); y += RH; };
+  spasi('Poli Exclusive', d.px.jumlah, d.px.ada, d.px.rinci); spasi('Vaksin Internasional', d.vaksin.jumlah, d.vaksin.ada, d.vaksin.rinci);
   var T = d.total; cell(0, y, 'TOTAL', { bold: true, bg: '#ffe699', span: 5, size: 12 }); num(y, T, '#ffe699', true); y += RH + 8;
   g.textAlign = 'left'; g.fillStyle = '#111'; g.font = 'bold 12px Arial';
   g.fillText('Rehab Medik rawat inap: ' + d.rehab.total + ' pasien' + (d.rehab.diisi ? '' : ' (belum diisi)'), 6, y + 8);
   if (d.rehab.perRuangan.length) { g.font = '11px Arial'; g.fillStyle = '#333'; g.fillText(d.rehab.perRuangan.map(function (r) { return r.ruangan + ' ' + r.jumlah; }).join('  •  '), 6, y + 28); y += 26; }
   g.font = 'bold 13px Arial'; g.fillStyle = '#0b1b2e'; g.fillText('TOTAL PASIEN (rawat jalan + exclusive + vaksin + rehab): ' + d.totalSemua, 6, y + 32);
-  g.fillStyle = '#666'; g.font = '10px Arial'; g.fillText('Hijau = tepat waktu • Merah = terlambat (toleransi ' + d.toleransi + ' menit, hanya poli spesialis) • Poli Exclusive & Vaksin: jumlah pasien saja', 6, H - 10);
+  g.fillStyle = '#666'; g.font = '10px Arial'; g.fillText('Hijau = tepat waktu • Merah = terlambat, keterangan diisi catatan laporan (toleransi ' + d.toleransi + ' menit, hanya poli spesialis) • Poli Exclusive & Vaksin: rekap jumlah pasien saja, tanpa nama', 6, H - 10);
   return cv;
 }
 function lhKirim(bagikan) {

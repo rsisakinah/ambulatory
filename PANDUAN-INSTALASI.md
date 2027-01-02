@@ -34,6 +34,12 @@ Tekan **Ctrl+Shift+R** (di HP: tutup tab lalu buka lagi). Buka tombol **Menu** (
 3. Akun login lama dipakai sebagai **Penanggung jawab** (peran *petugas*) dan **Kepala Poli** (peran *admin*).
 4. Jadwal Mingguan → **Isi dari jadwal dokter** untuk membuat sesi minggu berjalan.
 
+## Laporan Harian & PDF Poli Exclusive/Vaksin (v2.9.3)
+
+1. **Baris Poli Exclusive dan Vaksin di Laporan Harian kini berisi rincian.** Daftar, datang, baru, lama, tunai, BPJS, dan asuransi dihitung dari data Spreadsheet (pasien Batal tidak dihitung sebagai datang). Penjamin "Umum" dihitung tunai, "BPJS" dihitung BPJS, dan penjamin lain (BRILIFE, ADMEDIKA, INHEALTH, dst.) dihitung asuransi. Vaksin: semua pasien dihitung baru. Kolom L/P terisi hanya bila Spreadsheet memiliki kolom jenis kelamin (JK / Jenis Kelamin / Gender); bila tidak ada, tetap "–". Total di bawah ikut menjumlahkan baris ini.
+2. **Kolom Keterangan.** Bila dokter terlambat, kolom berisi catatan yang diisi di laporan (bila catatan kosong, tampil "Terlambat +n mnt"). Bila tepat waktu tetap "Tepat waktu".
+3. **PDF Poli Exclusive dan Vaksin memakai nomor urut 1, 2, 3, …** Hanya di PDF. Tampilan layar dan Excel tetap memakai nomor asli.
+
 ## PIN staf bersama, jadwal lantai, impor surat sakit (v2.9.2)
 
 1. **PIN staf satu untuk semua.** Saat staf menerbitkan Surat Istirahat, Ijin Cuti Dokter, atau Ijin Perubahan Jadwal, layar hanya meminta PIN (tanpa memilih nama petugas). Kepala Poli membuat PIN di **Pengaturan → PIN staf** (4–8 angka), lalu membagikannya ke staf. PIN tersimpan sebagai hash di server, tidak pernah dikirim ke browser. Salah 5 kali terkunci 15 menit untuk semua staf. Sebelum PIN staf dibuat, PIN petugas lama masih diterima supaya tidak ada gangguan.
